@@ -1,0 +1,3712 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#17212b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Telegram AI Chat</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            tg: {
+              bg: '#0e1621',
+              panel: '#17212b',
+              panelHover: '#202b36',
+              out: '#2b5278',
+              in: '#182533',
+              accent: '#5288c1',
+              accentLight: '#6ab2f2',
+              text: '#f5f5f5',
+              muted: '#7f91a4',
+              subtle: '#6c7883',
+              border: '#0b121b',
+              danger: '#e53935'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body, #root {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0e1621;
+      color: #f5f5f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .app-shell {
+      height: 100vh;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* Тонкий скроллбар в стиле Telegram Dark */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(127, 145, 164, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(127, 145, 164, 0.45);
+    }
+
+    /* Фон чата с тонким геометрическим паттерном */
+    .tg-wallpaper {
+      background-color: #0e1621;
+      background-image: url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%235288c1' stroke-opacity='0.06' stroke-width='1.5'%3E%3Cpath d='M18 28l10-10 6 6-10 10z'/%3E%3Ccircle cx='85' cy='25' r='8'/%3E%3Cpath d='M62 72c6-9 18-9 24 0-6 9-18 9-24 0z'/%3E%3Cpath d='M20 88c0-6 14-6 14 0s-14 6-14 0z'/%3E%3Cpath d='M94 92l8-14 8 14z'/%3E%3Cpath d='M48 36l4 4m0-4l-4 4'/%3E%3Cpath d='M14 58h12'/%3E%3Ccircle cx='58' cy='102' r='4'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 150px 150px;
+    }
+
+    /* Ripple эффект */
+    .ripple-container {
+      position: relative;
+      overflow: hidden;
+    }
+    .ripple-circle {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      animation: rippleAnim 550ms ease-out forwards;
+      background-color: rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+    }
+    @keyframes rippleAnim {
+      to {
+        transform: scale(4);
+        opacity: 0;
+      }
+    }
+
+    /* Анимации появления */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(18px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .animate-fade-in { animation: fadeIn 200ms ease-out both; }
+    .animate-slide-up { animation: slideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .animate-msg-in { animation: msgIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .animate-pop-in { animation: popIn 170ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    /* Три прыгающие точки "печатает..." */
+    @keyframes dotBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+    .typing-dot {
+      display: inline-block;
+      border-radius: 9999px;
+      animation: dotBounce 1.25s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(1) { animation-delay: 0s; }
+    .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+
+    /* Пульсирующие кольца звонка */
+    @keyframes callRing {
+      0% { transform: scale(1); opacity: 0.58; }
+      100% { transform: scale(1.95); opacity: 0; }
+    }
+    @keyframes callRingFast {
+      0% { transform: scale(1); opacity: 0.72; }
+      100% { transform: scale(2.15); opacity: 0; }
+    }
+    .call-ring-1 { animation: callRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+    .call-ring-2 { animation: callRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.73s infinite; }
+    .call-ring-3 { animation: callRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) 1.46s infinite; }
+
+    .call-ring-fast-1 { animation: callRingFast 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+    .call-ring-fast-2 { animation: callRingFast 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.45s infinite; }
+    .call-ring-fast-3 { animation: callRingFast 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.9s infinite; }
+
+    /* Анимация кнопки микрофона при записи */
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(229, 57, 53, 0.55); }
+      50% { box-shadow: 0 0 0 10px rgba(229, 57, 53, 0); }
+    }
+    .mic-recording {
+      animation: micPulse 1.3s ease-in-out infinite;
+    }
+
+    /* Стили ползунков (Range) */
+    input[type="range"].tg-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 9999px;
+      background: #243447;
+      outline: none;
+    }
+    input[type="range"].tg-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #5288c1;
+      border: 2px solid #0e1621;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+      transition: transform 150ms ease, background-color 150ms ease;
+    }
+    input[type="range"].tg-slider::-webkit-slider-thumb:hover {
+      background: #6ab2f2;
+      transform: scale(1.12);
+    }
+    input[type="range"].tg-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #5288c1;
+      border: 2px solid #0e1621;
+      cursor: pointer;
+    }
+
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* Защита выделения при долгом нажатии на пузырьках */
+    .msg-bubble {
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+
+    .md-content pre::-webkit-scrollbar {
+      height: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } = React;
+
+    // ------------------------------------------------------------------
+    // Константы и настройки по умолчанию
+    // ------------------------------------------------------------------
+    const STORAGE_KEYS = {
+      CHATS: 'tg_ai_chat_v1_chats',
+      SETTINGS: 'tg_ai_chat_v1_settings',
+      ACTIVE: 'tg_ai_chat_v1_active_id',
+    };
+
+    const DEFAULT_API_URL = 'https://bedford-transition-hopefully-layers.trycloudflare.com/v1/chat/completions';
+
+    const PRESET_MODELS = [
+      'huihui_ai/gemma-4-abliterated:12b',
+      'mdq100/Gemma3-Instruct-Abliterated:12b',
+    ];
+
+    const DEFAULT_SETTINGS = {
+      apiUrl: DEFAULT_API_URL,
+      model: 'huihui_ai/gemma-4-abliterated:12b',
+      apiKey: '',
+      temperature: 0.8,
+      maxTokens: 1024,
+      stream: true,
+      voiceName: '',
+      voiceRate: 1.0,
+      voicePitch: 1.0,
+    };
+
+    const AVATAR_COLORS = [
+      '#5288c1', '#3b9a6f', '#c96f3c', '#8e5ea2',
+      '#2e8fa8', '#c8556f', '#607d8b', '#5c6bc0',
+    ];
+
+    const AVATAR_EMOJIS = [
+      '🤖', '🧠', '✨', '🦊', '🐱', '🦉', '🚀', '💻',
+      '🎭', '📚', '🎧', '🌟', '🔥', '💎', '🎨', '⚡',
+      '🧑‍🚀', '👨‍💻', '👩‍🏫', '🧙', '🕵️', '🌙', '☕', '🎯',
+    ];
+
+    const PROMPT_PRESETS = [
+      {
+        label: 'Ассистент',
+        text: 'Ты полезный, дружелюбный и точный ИИ-ассистент. Отвечай понятно, структурированно и на русском языке.',
+      },
+      {
+        label: 'Кодер',
+        text: 'Ты опытный senior-разработчик. Пиши чистый, современный и рабочий код с краткими объяснениями и лучшими практиками.',
+      },
+      {
+        label: 'Собеседник',
+        text: 'Ты остроумный, живой и тёплый собеседник. Общайся естественно, как хороший друг в Telegram, без официоза.',
+      },
+      {
+        label: 'Репетитор',
+        text: 'Ты терпеливый преподаватель английского языка. Помогай практиковать разговорную речь, мягко исправляй ошибки и объясняй правила.',
+      },
+    ];
+
+    const EMOJI_CATEGORIES = [
+      {
+        id: 'smileys',
+        icon: '😀',
+        title: 'Смайлы',
+        items: ['😀','😁','😂','🤣','😊','😇','🙂','😉','😍','🥰','😘','😋','😎','🤓','🧐','🤔','🤨','😐','😏','🙄','😮','😱','😢','😭','😤','😡','🤯','🥳','😴','🤗','🤭','🤫'],
+      },
+      {
+        id: 'gestures',
+        icon: '👍',
+        title: 'Жесты',
+        items: ['👍','👎','👌','✌️','🤞','🤟','🤘','🤙','👋','👏','🙌','🤝','🙏','💪','☝️','👈','👉','👆','👇','✋','🫡','🫶','👀','🧠'],
+      },
+      {
+        id: 'hearts',
+        icon: '❤️',
+        title: 'Эмоции',
+        items: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','💔','❤️‍🔥','💖','💘','💝','💯','💢','💥','💫','✨','⭐','🌟','🔥','⚡','🌈','🎉'],
+      },
+      {
+        id: 'objects',
+        icon: '💻',
+        title: 'Объекты',
+        items: ['💻','📱','🎧','🎤','📷','🎮','📚','✏️','📝','💡','🔑','🔒','⏰','📅','📌','📎','💰','🚀','✈️','🏠','☕','🍕','🎵','🎬'],
+      },
+      {
+        id: 'nature',
+        icon: '🌿',
+        title: 'Природа',
+        items: ['🐱','🐶','🦊','🐺','🦁','🐼','🐨','🐸','🦉','🦋','🐝','🌸','🌹','🌻','🌿','🍀','🌴','🌲','🌙','☀️','⛅','🌧️','❄️','🌊'],
+      },
+      {
+        id: 'symbols',
+        icon: '✅',
+        title: 'Символы',
+        items: ['✅','❌','⚠️','❓','❗','ℹ️','➡️','⬅️','⬆️','⬇️','🔄','➕','➖','♾️','🔔','🔕','🎯','🏆','🥇','💎','🧩','🛠️','⚙️','🔍'],
+      },
+    ];
+
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+    const createDefaultChats = () => {
+      const now = Date.now();
+      return [
+        {
+          id: 'default-gemma',
+          name: 'Gemma Ассистент',
+          avatarType: 'emoji',
+          avatarEmoji: '🤖',
+          avatarImage: '',
+          avatarColor: '#5288c1',
+          systemPrompt: 'Ты умный, дружелюбный и лаконичный ИИ-помощник. Отвечай на русском языке, используй Markdown там, где это помогает читаемости.',
+          model: '',
+          createdAt: now - 60000,
+          updatedAt: now - 60000,
+          messages: [
+            {
+              id: 'welcome-1',
+              role: 'assistant',
+              content: 'Привет! 👋 Я твой мобильный ИИ-чат в стиле **Telegram**.\n\n- Нажми на **⚙️** в списке чатов, чтобы указать URL туннеля Colab/Ollama и проверить соединение.\n- Нажми на **📞** в шапке для живого голосового звонка.\n- Нажми на **+** в списке чатов, чтобы создать нового персонажа со своим `System Prompt` и моделью.',
+              timestamp: now - 60000,
+              status: 'read',
+            },
+          ],
+        },
+        {
+          id: 'default-coder',
+          name: 'Senior Разработчик',
+          avatarType: 'emoji',
+          avatarEmoji: '💻',
+          avatarImage: '',
+          avatarColor: '#3b9a6f',
+          systemPrompt: 'Ты опытный senior-разработчик. Пиши чистый, современный код с примерами в блоках кода и понятными объяснениями на русском языке.',
+          model: '',
+          createdAt: now - 120000,
+          updatedAt: now - 120000,
+          messages: [
+            {
+              id: 'welcome-2',
+              role: 'assistant',
+              content: 'Готов помочь с кодом, архитектурой и отладкой. Скидывай задачу — разберём!\n\n```js\nconsole.log("Ready to code 🚀");\n```',
+              timestamp: now - 120000,
+              status: 'read',
+            },
+          ],
+        },
+      ];
+    };
+
+    // ------------------------------------------------------------------
+    // Утилиты времени, localStorage, изображений и речи
+    // ------------------------------------------------------------------
+    const formatTime = (ts) => {
+      if (!ts) return '';
+      const d = new Date(ts);
+      return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    };
+
+    const formatChatListTime = (ts) => {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const now = new Date();
+      const sameDay =
+        d.getDate() === now.getDate() &&
+        d.getMonth() === now.getMonth() &&
+        d.getFullYear() === now.getFullYear();
+      if (sameDay) return formatTime(ts);
+
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      const isYesterday =
+        d.getDate() === yesterday.getDate() &&
+        d.getMonth() === yesterday.getMonth() &&
+        d.getFullYear() === yesterday.getFullYear();
+      if (isYesterday) return 'Вчера';
+
+      return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+    };
+
+    const formatDuration = (sec) => {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+
+    const stripThinkTags = (text = '') => {
+      const match = text.match(/^<think>([\s\S]*?)<\/think>\s*/i);
+      if (match) {
+        return { thinking: match[1].trim(), answer: text.slice(match[0].length) };
+      }
+      if (/^<think>/i.test(text)) {
+        return { thinking: text.replace(/^<think>/i, '').trim(), answer: '', isThinkingOpen: true };
+      }
+      return { thinking: '', answer: text };
+    };
+
+    const cleanPreviewText = (text = '') => {
+      const { answer } = stripThinkTags(text);
+      return (answer || text)
+        .replace(/```[\s\S]*?```/g, ' [код] ')
+        .replace(/[#*_`>~]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+
+    const stripForSpeech = (text = '') => {
+      let s = text
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/<think>[\s\S]*$/gi, '')
+        .replace(/```[\s\S]*?```/g, ' блок кода ')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+        .replace(/https?:\/\/\S+/g, ' ссылка ')
+        .replace(/[#*_~>|]/g, ' ')
+        .replace(/^\s*[-•]\s+/gm, '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return s;
+    };
+
+    const splitIntoSentences = (text, maxLen = 190) => {
+      if (!text) return [];
+      const raw = text.match(/[^.!?\n]+[.!?\n]*/g) || [text];
+      const chunks = [];
+      for (const part of raw) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        if (trimmed.length <= maxLen) {
+          chunks.push(trimmed);
+        } else {
+          const words = trimmed.split(' ');
+          let buf = '';
+          for (const w of words) {
+            if ((buf + ' ' + w).trim().length > maxLen) {
+              if (buf) chunks.push(buf.trim());
+              buf = w;
+            } else {
+              buf = (buf + ' ' + w).trim();
+            }
+          }
+          if (buf) chunks.push(buf.trim());
+        }
+      }
+      return chunks;
+    };
+
+    const compressImageToDataUrl = (file, size = 160, quality = 0.8) => {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Неверный формат изображения'));
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+
+    const loadJSON = (key, fallback) => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        return JSON.parse(raw);
+      } catch {
+        return fallback;
+      }
+    };
+
+    const saveJSON = (key, value) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const pickVoice = (voices, preferredName) => {
+      if (!voices || !voices.length) return null;
+      if (preferredName) {
+        const found = voices.find((v) => v.name === preferredName);
+        if (found) return found;
+      }
+      const ruLocal = voices.find((v) => /^ru/i.test(v.lang) && v.localService);
+      if (ruLocal) return ruLocal;
+      const ruAny = voices.find((v) => /^ru/i.test(v.lang));
+      if (ruAny) return ruAny;
+      return voices[0];
+    };
+
+    const copyToClipboard = async (text) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        return ok;
+      }
+    };
+
+    // ------------------------------------------------------------------
+    // Иконки (чистые inline SVG в стиле Telegram / Lucide)
+    // ------------------------------------------------------------------
+    const Icon = {
+      Search: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+      ),
+      Settings: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+        </svg>
+      ),
+      Plus: ({ className = 'w-6 h-6' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      ),
+      Back: ({ className = 'w-6 h-6' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      ),
+      Phone: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" />
+        </svg>
+      ),
+      PhoneOff: ({ className = 'w-6 h-6' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" />
+          <line x1="23" y1="1" x2="1" y2="23" />
+        </svg>
+      ),
+      More: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" />
+        </svg>
+      ),
+      Smile: ({ className = 'w-6 h-6' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" />
+          <line x1="9" y1="9" x2="9.01" y2="9" strokeWidth="2.5" /><line x1="15" y1="9" x2="15.01" y2="9" strokeWidth="2.5" />
+        </svg>
+      ),
+      Mic: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+      ),
+      MicOff: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="2" y1="2" x2="22" y2="22" />
+          <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
+          <path d="M5 10v2a7 7 0 0 0 12 5" />
+          <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
+          <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+        </svg>
+      ),
+      Send: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <path d="M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a.993.993 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91Z" />
+        </svg>
+      ),
+      Stop: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="6" width="12" height="12" rx="2.5" />
+        </svg>
+      ),
+      Close: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      ),
+      Copy: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      ),
+      Check: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m5 12 5 5L20 7" />
+        </svg>
+      ),
+      DoubleCheck: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m2 13 4.5 4.5L15 9" />
+          <path d="m8.5 13 4.5 4.5L22 8.5" />
+        </svg>
+      ),
+      Trash: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14Z" />
+        </svg>
+      ),
+      Edit: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      ),
+      Broom: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m14 7 3 3M5 19l6-6m2 2 5-5a2.12 2.12 0 0 0-3-3l-5 5-3-3-5 5 5 5 3-3Z" />
+        </svg>
+      ),
+      Volume: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      ),
+      VolumeOff: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+      ),
+      Refresh: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" />
+        </svg>
+      ),
+      ChevronDown: ({ className = 'w-5 h-5' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      ),
+      Upload: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+        </svg>
+      ),
+      Eye: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
+        </svg>
+      ),
+      EyeOff: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20" />
+        </svg>
+      ),
+      Spinner: ({ className = 'w-4 h-4 animate-spin' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      ),
+      Download: ({ className = 'w-4 h-4' }) => (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+        </svg>
+      ),
+    };
+
+    // ------------------------------------------------------------------
+    // Компонент живого Ripple-эффекта
+    // ------------------------------------------------------------------
+    const triggerRipple = (e) => {
+      const target = e.currentTarget;
+      const rect = target.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const circle = document.createElement('span');
+      circle.className = 'ripple-circle';
+      circle.style.width = `${size}px`;
+      circle.style.height = `${size}px`;
+      const clientX = e.clientX || (e.touches && e.touches[0]?.clientX) || rect.left + rect.width / 2;
+      const clientY = e.clientY || (e.touches && e.touches[0]?.clientY) || rect.top + rect.height / 2;
+      circle.style.left = `${clientX - rect.left - size / 2}px`;
+      circle.style.top = `${clientY - rect.top - size / 2}px`;
+      target.appendChild(circle);
+      setTimeout(() => circle.remove(), 580);
+    };
+
+    const RippleButton = ({ children, className = '', onPointerDown, ...props }) => (
+      <button
+        {...props}
+        onPointerDown={(e) => {
+          if (!props.disabled) triggerRipple(e);
+          onPointerDown && onPointerDown(e);
+        }}
+        className={`ripple-container transition-all duration-200 active:scale-95 ${className}`}
+      >
+        {children}
+      </button>
+    );
+
+    const TypingDots = ({ size = 'w-1.5 h-1.5', color = 'bg-tg-accentLight' }) => (
+      <span className="inline-flex items-center gap-1 align-middle" aria-label="печатает">
+        <span className={`typing-dot ${size} ${color}`} />
+        <span className={`typing-dot ${size} ${color}`} />
+        <span className={`typing-dot ${size} ${color}`} />
+      </span>
+    );
+
+    // ------------------------------------------------------------------
+    // Аватар персонажа
+    // ------------------------------------------------------------------
+    const ChatAvatar = ({ chat, size = 'md', className = '' }) => {
+      const sizeMap = {
+        xs: 'w-7 h-7 text-sm',
+        sm: 'w-9 h-9 text-lg',
+        md: 'w-12 h-12 text-2xl',
+        lg: 'w-20 h-20 text-4xl',
+        xl: 'w-32 h-32 text-6xl',
+      };
+      const cls = sizeMap[size] || sizeMap.md;
+      const hasImg = chat?.avatarType === 'image' && chat?.avatarImage;
+
+      return (
+        <div
+          className={`shrink-0 rounded-full flex items-center justify-center overflow-hidden select-none shadow-sm ${cls} ${className}`}
+          style={{ backgroundColor: chat?.avatarColor || '#5288c1' }}
+        >
+          {hasImg ? (
+            <img src={chat.avatarImage} alt={chat.name || 'avatar'} className="w-full h-full object-cover" />
+          ) : (
+            <span className="leading-none">{chat?.avatarEmoji || '🤖'}</span>
+          )}
+        </div>
+      );
+    };
+
+    // ------------------------------------------------------------------
+    // Блок кода с кнопкой «Копировать»
+    // ------------------------------------------------------------------
+    const CodeBlock = ({ lang, code, onCopyToast }) => {
+      const [copied, setCopied] = useState(false);
+
+      const handleCopy = async (e) => {
+        e.stopPropagation();
+        const ok = await copyToClipboard(code);
+        if (ok) {
+          setCopied(true);
+          onCopyToast && onCopyToast('Код скопирован');
+          setTimeout(() => setCopied(false), 1800);
+        }
+      };
+
+      return (
+        <div className="my-2 rounded-xl overflow-hidden bg-[#0e1621] border border-white/10 text-[13px]" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between px-3 py-1.5 bg-[#121c28] border-b border-white/5 text-tg-muted">
+            <span className="text-[11px] font-mono uppercase tracking-wider">{lang || 'code'}</span>
+            <RippleButton
+              type="button"
+              onClick={handleCopy}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] hover:bg-white/10 text-tg-accentLight"
+            >
+              {copied ? <Icon.Check className="w-3.5 h-3.5 text-emerald-400" /> : <Icon.Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Скопировано' : 'Копировать'}</span>
+            </RippleButton>
+          </div>
+          <pre className="p-3 overflow-x-auto font-mono text-[12.5px] leading-relaxed text-[#e6edf3]">
+            <code>{code}</code>
+          </pre>
+        </div>
+      );
+    };
+
+    // ------------------------------------------------------------------
+    // Безопасный Markdown-рендерер (React-элементы, без dangerouslySetInnerHTML)
+    // ------------------------------------------------------------------
+    const renderInline = (text, keyPrefix = 'in') => {
+      const pattern = /(`[^`\n]+`|\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|~~[^~\n]+~~|\[[^\]]+\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<]+)/g;
+      const result = [];
+      let lastIndex = 0;
+      let match;
+      let i = 0;
+
+      while ((match = pattern.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+          result.push(text.slice(lastIndex, match.index));
+        }
+        const token = match[0];
+        const key = `${keyPrefix}-${i++}`;
+
+        if (token.startsWith('`') && token.endsWith('`')) {
+          result.push(
+            <code key={key} className="px-1.5 py-0.5 rounded bg-black/35 text-[#8cc4ff] font-mono text-[0.88em]">
+              {token.slice(1, -1)}
+            </code>
+          );
+        } else if (token.startsWith('***') && token.endsWith('***')) {
+          result.push(<strong key={key}><em>{token.slice(3, -3)}</em></strong>);
+        } else if ((token.startsWith('**') && token.endsWith('**')) || (token.startsWith('__') && token.endsWith('__'))) {
+          result.push(<strong key={key} className="font-semibold text-white">{token.slice(2, -2)}</strong>);
+        } else if (token.startsWith('*') && token.endsWith('*')) {
+          result.push(<em key={key} className="italic">{token.slice(1, -1)}</em>);
+        } else if (token.startsWith('~~') && token.endsWith('~~')) {
+          result.push(<del key={key} className="opacity-70">{token.slice(2, -2)}</del>);
+        } else if (token.startsWith('[')) {
+          const m = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+          if (m) {
+            result.push(
+              <a
+                key={key}
+                href={m[2]}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="text-tg-accentLight underline underline-offset-2 hover:opacity-80"
+              >
+                {m[1]}
+              </a>
+            );
+          } else {
+            result.push(token);
+          }
+        } else if (token.startsWith('http://') || token.startsWith('https://')) {
+          result.push(
+            <a
+              key={key}
+              href={token}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="text-tg-accentLight underline underline-offset-2 hover:opacity-80"
+            >
+              {token}
+            </a>
+          );
+        } else {
+          result.push(token);
+        }
+        lastIndex = pattern.lastIndex;
+      }
+
+      if (lastIndex < text.length) {
+        result.push(text.slice(lastIndex));
+      }
+      return result;
+    };
+
+    const MarkdownText = React.memo(({ content, onCopyToast }) => {
+      const [showThink, setShowThink] = useState(false);
+
+      const { thinking, answer, isThinkingOpen } = useMemo(() => stripThinkTags(content || ''), [content]);
+
+      const elements = useMemo(() => {
+        const text = answer || '';
+        const parts = [];
+        const fenceRegex = /```([a-zA-Z0-9_+#.-]*)\n?([\s\S]*?)(```|$)/g;
+        let lastIdx = 0;
+        let match;
+        let blockKey = 0;
+
+        const renderTextBlocks = (chunk) => {
+          const lines = chunk.split('\n');
+          let i = 0;
+          while (i < lines.length) {
+            const line = lines[i];
+
+            if (!line.trim()) {
+              i++;
+              continue;
+            }
+
+            // Горизонтальная линия
+            if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
+              parts.push(<hr key={`hr-${blockKey++}`} className="my-2 border-white/10" />);
+              i++;
+              continue;
+            }
+
+            // Заголовок
+            const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
+            if (headingMatch) {
+              const level = headingMatch[1].length;
+              const sizeCls = level === 1 ? 'text-[1.15em]' : level === 2 ? 'text-[1.08em]' : 'text-[1.02em]';
+              parts.push(
+                <div key={`h-${blockKey++}`} className={`font-semibold text-white mt-2 mb-1 ${sizeCls}`}>
+                  {renderInline(headingMatch[2], `h${blockKey}`)}
+                </div>
+              );
+              i++;
+              continue;
+            }
+
+            // Цитата
+            if (/^\s*>\s?/.test(line)) {
+              const quoteLines = [];
+              while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+                quoteLines.push(lines[i].replace(/^\s*>\s?/, ''));
+                i++;
+              }
+              parts.push(
+                <blockquote key={`bq-${blockKey++}`} className="my-1.5 pl-3 border-l-2 border-tg-accent text-white/85 italic">
+                  {quoteLines.map((ql, idx) => (
+                    <React.Fragment key={idx}>
+                      {renderInline(ql, `bq${blockKey}-${idx}`)}
+                      {idx < quoteLines.length - 1 && <br />}
+                    </React.Fragment>
+                  ))}
+                </blockquote>
+              );
+              continue;
+            }
+
+            // Маркированный список
+            if (/^\s*[-*•]\s+/.test(line)) {
+              const items = [];
+              while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
+                items.push(lines[i].replace(/^\s*[-*•]\s+/, ''));
+                i++;
+              }
+              parts.push(
+                <ul key={`ul-${blockKey++}`} className="my-1.5 pl-5 list-disc space-y-0.5 marker:text-tg-accentLight">
+                  {items.map((it, idx) => (
+                    <li key={idx}>{renderInline(it, `ul${blockKey}-${idx}`)}</li>
+                  ))}
+                </ul>
+              );
+              continue;
+            }
+
+            // Нумерованный список
+            if (/^\s*\d+\.\s+/.test(line)) {
+              const items = [];
+              while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+                items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
+                i++;
+              }
+              parts.push(
+                <ol key={`ol-${blockKey++}`} className="my-1.5 pl-5 list-decimal space-y-0.5 marker:text-tg-accentLight">
+                  {items.map((it, idx) => (
+                    <li key={idx}>{renderInline(it, `ol${blockKey}-${idx}`)}</li>
+                  ))}
+                </ol>
+              );
+              continue;
+            }
+
+            // Обычный параграф
+            const paraLines = [];
+            while (
+              i < lines.length &&
+              lines[i].trim() !== '' &&
+              !/^(#{1,6})\s+/.test(lines[i]) &&
+              !/^\s*>\s?/.test(lines[i]) &&
+              !/^\s*[-*•]\s+/.test(lines[i]) &&
+              !/^\s*\d+\.\s+/.test(lines[i]) &&
+              !/^\s*(---|\*\*\*|___)\s*$/.test(lines[i])
+            ) {
+              paraLines.push(lines[i]);
+              i++;
+            }
+            parts.push(
+              <p key={`p-${blockKey++}`} className="my-1 first:mt-0 last:mb-0 leading-[1.42]">
+                {paraLines.map((pl, idx) => (
+                  <React.Fragment key={idx}>
+                    {renderInline(pl, `p${blockKey}-${idx}`)}
+                    {idx < paraLines.length - 1 && <br />}
+                  </React.Fragment>
+                ))}
+              </p>
+            );
+          }
+        };
+
+        while ((match = fenceRegex.exec(text)) !== null) {
+          if (match.index > lastIdx) {
+            renderTextBlocks(text.slice(lastIdx, match.index));
+          }
+          const lang = match[1] || '';
+          const code = (match[2] || '').replace(/\n$/, '');
+          parts.push(<CodeBlock key={`code-${blockKey++}`} lang={lang} code={code} onCopyToast={onCopyToast} />);
+          lastIdx = fenceRegex.lastIndex;
+          if (!match[3]) break;
+        }
+
+        if (lastIdx < text.length) {
+          renderTextBlocks(text.slice(lastIdx));
+        }
+        return parts;
+      }, [answer, onCopyToast]);
+
+      return (
+        <div className="md-content text-[14.5px]">
+          {thinking && (
+            <div className="mb-2" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setShowThink((v) => !v)}
+                className="flex items-center gap-1.5 text-[12px] text-tg-muted hover:text-tg-accentLight transition-colors"
+              >
+                <span>{isThinkingOpen ? '💭 Размышляет...' : '💭 Показать размышления'}</span>
+                <Icon.ChevronDown className={`w-3.5 h-3.5 transition-transform ${showThink ? 'rotate-180' : ''}`} />
+              </button>
+              {showThink && (
+                <div className="mt-1.5 p-2.5 rounded-lg bg-black/25 border border-white/5 text-[12.5px] text-tg-muted whitespace-pre-wrap leading-relaxed">
+                  {thinking}
+                </div>
+              )}
+            </div>
+          )}
+          {elements}
+        </div>
+      );
+    });
+
+    // ------------------------------------------------------------------
+    // Хвостики пузырьков Telegram
+    // ------------------------------------------------------------------
+    const BubbleTail = ({ isUser }) => (
+      <svg
+        width="10"
+        height="18"
+        viewBox="0 0 10 18"
+        className={`absolute bottom-0 pointer-events-none ${isUser ? '-right-[8px] text-tg-out' : '-left-[8px] text-tg-in'}`}
+        style={isUser ? undefined : { transform: 'scaleX(-1)' }}
+      >
+        <path d="M0 0 C0 9 2 14 10 18 L0 18 Z" fill="currentColor" />
+      </svg>
+    );
+
+    // ------------------------------------------------------------------
+    // OpenAI-совместимый клиент с поддержкой SSE-стриминга и fallback
+    // ------------------------------------------------------------------
+    async function requestChatCompletion({ settings, model, messages, signal, onDelta }) {
+      const endpoint = (settings.apiUrl || DEFAULT_API_URL).trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (settings.apiKey && settings.apiKey.trim()) {
+        headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
+      }
+
+      const payload = {
+        model: model || settings.model || PRESET_MODELS[0],
+        messages,
+        temperature: Number(settings.temperature ?? 0.8),
+        max_tokens: Number(settings.maxTokens ?? 1024),
+        stream: Boolean(settings.stream),
+      };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+        signal,
+      });
+
+      if (!res.ok) {
+        let detail = '';
+        try {
+          const txt = await res.text();
+          detail = txt.slice(0, 260);
+        } catch {}
+        throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+      }
+
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+
+      // Если сервер отключил стриминг или вернул обычный JSON
+      if (!payload.stream || contentType.includes('application/json') || !res.body) {
+        const data = await res.json();
+        const choice = data?.choices?.[0];
+        const text = choice?.message?.content ?? choice?.delta?.content ?? data?.response ?? '';
+        if (onDelta && text) onDelta(text, text);
+        return text;
+      }
+
+      // SSE-стриминг
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let fullText = '';
+      let reasoningOpened = false;
+
+      const processLine = (rawLine) => {
+        const line = rawLine.trim();
+        if (!line || line.startsWith(':')) return false;
+        if (!line.startsWith('data:')) return false;
+        const dataStr = line.slice(5).trim();
+        if (dataStr === '[DONE]') return true;
+
+        try {
+          const json = JSON.parse(dataStr);
+          const deltaObj = json?.choices?.[0]?.delta;
+          const reasoning = deltaObj?.reasoning_content || deltaObj?.reasoning || '';
+          const chunk = deltaObj?.content ?? json?.choices?.[0]?.message?.content ?? '';
+
+          if (reasoning) {
+            if (!reasoningOpened) {
+              fullText += '<think>';
+              reasoningOpened = true;
+            }
+            fullText += reasoning;
+            onDelta && onDelta(reasoning, fullText);
+          }
+          if (chunk) {
+            if (reasoningOpened) {
+              fullText += '</think>\n\n';
+              reasoningOpened = false;
+            }
+            fullText += chunk;
+            onDelta && onDelta(chunk, fullText);
+          }
+        } catch {
+          // Игнорируем неполные/невалидные строки SSE
+        }
+        return false;
+      };
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (const l of lines) {
+          const finished = processLine(l);
+          if (finished) {
+            if (reasoningOpened) {
+              fullText += '</think>';
+              onDelta && onDelta('</think>', fullText);
+            }
+            return fullText;
+          }
+        }
+      }
+
+      if (buffer.trim()) {
+        processLine(buffer);
+      }
+      if (reasoningOpened) {
+        fullText += '</think>';
+        onDelta && onDelta('</think>', fullText);
+      }
+      return fullText;
+    }
+
+    // ------------------------------------------------------------------
+    // Модальное окно создания / редактирования чата (персонажа)
+    // ------------------------------------------------------------------
+    const ChatModal = ({ initialChat, globalModel, onClose, onSave, onToast }) => {
+      const isEdit = Boolean(initialChat);
+      const [name, setName] = useState(initialChat?.name || '');
+      const [avatarType, setAvatarType] = useState(initialChat?.avatarType || 'emoji');
+      const [avatarEmoji, setAvatarEmoji] = useState(initialChat?.avatarEmoji || '🤖');
+      const [avatarImage, setAvatarImage] = useState(initialChat?.avatarImage || '');
+      const [avatarColor, setAvatarColor] = useState(
+        initialChat?.avatarColor || AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)]
+      );
+      const [systemPrompt, setSystemPrompt] = useState(
+        initialChat?.systemPrompt ?? PROMPT_PRESETS[0].text
+      );
+      const [model, setModel] = useState(initialChat?.model || '');
+      const fileInputRef = useRef(null);
+
+      const handleImageUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageToDataUrl(file, 160, 0.8);
+          setAvatarImage(dataUrl);
+          setAvatarType('image');
+        } catch (err) {
+          onToast(err.message || 'Ошибка загрузки фото', 'error');
+        }
+        e.target.value = '';
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const trimmedName = name.trim();
+        if (!trimmedName) {
+          onToast('Введите имя персонажа', 'error');
+          return;
+        }
+        onSave({
+          ...(initialChat || {}),
+          name: trimmedName,
+          avatarType: avatarType === 'image' && avatarImage ? 'image' : 'emoji',
+          avatarEmoji: avatarEmoji.trim() || '🤖',
+          avatarImage: avatarType === 'image' ? avatarImage : '',
+          avatarColor,
+          systemPrompt: systemPrompt.trim(),
+          model: model.trim(),
+        });
+      };
+
+      const previewChat = { avatarType, avatarEmoji, avatarImage, avatarColor, name };
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4 animate-fade-in" onClick={onClose}>
+          <form
+            onSubmit={handleSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md max-h-[92dvh] flex flex-col bg-tg-panel rounded-t-3xl sm:rounded-2xl shadow-2xl border border-white/10 overflow-hidden animate-slide-up"
+          >
+            {/* Шапка */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/5 shrink-0">
+              <h2 className="text-[17px] font-semibold">
+                {isEdit ? 'Настройки персонажа' : 'Новый чат / персонаж'}
+              </h2>
+              <RippleButton type="button" onClick={onClose} className="p-1.5 rounded-full text-tg-muted hover:text-white hover:bg-white/10">
+                <Icon.Close />
+              </RippleButton>
+            </div>
+
+            {/* Контент */}
+            <div className="p-5 overflow-y-auto space-y-4">
+              {/* Аватар + загрузка */}
+              <div className="flex items-center gap-4">
+                <div className="relative group">
+                  <ChatAvatar chat={previewChat} size="lg" />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-tg-accent hover:bg-tg-accentLight text-white flex items-center justify-center shadow-lg transition-all active:scale-95 border-2 border-tg-panel"
+                    title="Загрузить фото"
+                  >
+                    <Icon.Upload className="w-4 h-4" />
+                  </button>
+                  <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                </div>
+                <div className="flex-1 space-y-2">
+                  <label className="block text-xs text-tg-muted">Имя чата / персонажа</label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Например: Джарвис, Алиса..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-[14.5px] transition-colors"
+                    autoFocus={!isEdit}
+                  />
+                  {avatarType === 'image' && avatarImage && (
+                    <button
+                      type="button"
+                      onClick={() => setAvatarType('emoji')}
+                      className="text-xs text-tg-accentLight hover:underline"
+                    >
+                      Вернуть эмодзи-аватар
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Выбор эмодзи и цвета */}
+              {avatarType !== 'image' && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-tg-muted">Эмодзи-аватар</span>
+                    <input
+                      type="text"
+                      value={avatarEmoji}
+                      onChange={(e) => setAvatarEmoji(e.target.value.slice(-4))}
+                      className="w-12 h-8 text-center rounded-lg bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-base"
+                      title="Или введите свой эмодзи"
+                    />
+                  </div>
+                  <div className="grid grid-cols-8 gap-1.5">
+                    {AVATAR_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => { setAvatarEmoji(em); setAvatarType('emoji'); }}
+                        className={`h-9 rounded-lg flex items-center justify-center text-xl transition-all active:scale-90 ${
+                          avatarEmoji === em ? 'bg-tg-accent/30 ring-1 ring-tg-accentLight' : 'bg-tg-bg/60 hover:bg-white/10'
+                        }`}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-xs text-tg-muted mr-1">Цвет:</span>
+                    {AVATAR_COLORS.map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => setAvatarColor(col)}
+                        className={`w-6 h-6 rounded-full transition-transform active:scale-90 ${
+                          avatarColor === col ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100'
+                        }`}
+                        style={{ backgroundColor: col }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* System Prompt */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs text-tg-muted">System Prompt (характер и роль)</label>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {PROMPT_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => setSystemPrompt(p.text)}
+                      className="px-2.5 py-1 rounded-full text-[11.5px] bg-tg-bg border border-white/10 hover:border-tg-accent text-tg-muted hover:text-white transition-all active:scale-95"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={4}
+                  value={systemPrompt}
+                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  placeholder="Опишите роль, стиль речи и правила поведения нейросети..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-[13.5px] leading-relaxed resize-none transition-colors"
+                />
+              </div>
+
+              {/* Модель для этого чата */}
+              <div className="space-y-2">
+                <label className="block text-xs text-tg-muted">
+                  Модель для чата (оставьте пустым для глобальной: <span className="text-tg-accentLight">{globalModel}</span>)
+                </label>
+                <input
+                  type="text"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder={`Глобальная (${globalModel})`}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-[13px] font-mono transition-colors"
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setModel('')}
+                    className={`px-2.5 py-1 rounded-full text-[11px] border transition-all active:scale-95 ${
+                      model === '' ? 'bg-tg-accent/25 border-tg-accent text-white' : 'bg-tg-bg border-white/10 text-tg-muted hover:text-white'
+                    }`}
+                  >
+                    Глобальная
+                  </button>
+                  {PRESET_MODELS.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setModel(m)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-all active:scale-95 ${
+                        model === m ? 'bg-tg-accent/25 border-tg-accent text-white' : 'bg-tg-bg border-white/10 text-tg-muted hover:text-white'
+                      }`}
+                    >
+                      {m.split('/').pop()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Кнопки */}
+            <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-white/5 bg-tg-bg/40 shrink-0 safe-bottom">
+              <RippleButton type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm text-tg-muted hover:bg-white/10 hover:text-white">
+                Отмена
+              </RippleButton>
+              <RippleButton type="submit" className="px-5 py-2 rounded-xl text-sm font-medium bg-tg-accent hover:bg-tg-accentLight text-white shadow-lg">
+                {isEdit ? 'Сохранить' : 'Создать чат'}
+              </RippleButton>
+            </div>
+          </form>
+        </div>
+      );
+    };
+
+    // ------------------------------------------------------------------
+    // Модальное окно глобальных настроек
+    // ------------------------------------------------------------------
+    const SettingsModal = ({ settings, voices, onSave, onClose, onExport, onImport, onResetAll, onToast }) => {
+      const [draft, setDraft] = useState({ ...settings });
+      const [showKey, setShowKey] = useState(false);
+      const [testState, setTestState] = useState({ loading: false, status: null, message: '' });
+      const importRef = useRef(null);
+
+      const sortedVoices = useMemo(() => {
+        return [...(voices || [])].sort((a, b) => {
+          const aRu = /^ru/i.test(a.lang) ? 0 : 1;
+          const bRu = /^ru/i.test(b.lang) ? 0 : 1;
+          if (aRu !== bRu) return aRu - bRu;
+          return a.name.localeCompare(b.name);
+        });
+      }, [voices]);
+
+      const handleTestConnection = async () => {
+        setTestState({ loading: true, status: null, message: '' });
+        const started = performance.now();
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 18000);
+
+        try {
+          const reply = await requestChatCompletion({
+            settings: { ...draft, stream: false, maxTokens: 32 },
+            model: draft.model,
+            messages: [{ role: 'user', content: 'Ответь одним словом: ОК' }],
+            signal: controller.signal,
+          });
+          const ms = Math.round(performance.now() - started);
+          setTestState({
+            loading: false,
+            status: 'ok',
+            message: `Соединение успешно (${ms} мс). Ответ: «${(reply || '').trim().slice(0, 40) || 'получен'}»`,
+          });
+        } catch (err) {
+          const isAbort = err.name === 'AbortError';
+          let hint = '';
+          if (/Failed to fetch|NetworkError/i.test(err.message)) {
+            hint = ' — проверьте, что туннель Cloudflare запущен и включён CORS (OLLAMA_ORIGINS="*").';
+          }
+          setTestState({
+            loading: false,
+            status: 'error',
+            message: (isAbort ? 'Превышено время ожидания (18 сек)' : err.message) + hint,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const handleTestVoice = () => {
+        if (!('speechSynthesis' in window)) {
+          onToast('Speech Synthesis не поддерживается браузером', 'error');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance('Привет! Голосовой движок настроен и работает отлично.');
+        u.lang = 'ru-RU';
+        u.rate = draft.voiceRate;
+        u.pitch = draft.voicePitch;
+        const v = pickVoice(voices, draft.voiceName);
+        if (v) {
+          u.voice = v;
+          u.lang = v.lang;
+        }
+        window.speechSynthesis.speak(u);
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        onSave({
+          ...draft,
+          apiUrl: (draft.apiUrl || DEFAULT_API_URL).trim(),
+          model: (draft.model || PRESET_MODELS[0]).trim(),
+        });
+        onClose();
+      };
+
+      return (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4 animate-fade-in" onClick={onClose}>
+          <form
+            onSubmit={handleSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col bg-tg-bg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-white/10 overflow-hidden animate-slide-up"
+          >
+            {/* Шапка */}
+            <div className="flex items-center justify-between px-5 py-4 bg-tg-panel border-b border-white/5 shrink-0">
+              <h2 className="text-[17px] font-semibold flex items-center gap-2">
+                <Icon.Settings className="w-5 h-5 text-tg-accentLight" />
+                <span>Настройки</span>
+              </h2>
+              <RippleButton type="button" onClick={onClose} className="p-1.5 rounded-full text-tg-muted hover:text-white hover:bg-white/10">
+                <Icon.Close />
+              </RippleButton>
+            </div>
+
+            {/* Секции */}
+            <div className="p-4 overflow-y-auto space-y-4">
+              {/* Подключение */}
+              <div className="p-4 rounded-2xl bg-tg-panel space-y-3.5 border border-white/5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-tg-accentLight">
+                  Подключение API (Ollama / Colab)
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs text-tg-muted">API URL (Endpoint)</label>
+                    <button
+                      type="button"
+                      onClick={() => setDraft((d) => ({ ...d, apiUrl: DEFAULT_API_URL }))}
+                      className="text-[11px] text-tg-accentLight hover:underline"
+                    >
+                      Сбросить
+                    </button>
+                  </div>
+                  <input
+                    type="url"
+                    value={draft.apiUrl}
+                    onChange={(e) => setDraft((d) => ({ ...d, apiUrl: e.target.value }))}
+                    placeholder={DEFAULT_API_URL}
+                    className="w-full px-3 py-2.5 rounded-xl bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-[12.5px] font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs text-tg-muted">Имя модели (Model)</label>
+                  <input
+                    type="text"
+                    value={draft.model}
+                    onChange={(e) => setDraft((d) => ({ ...d, model: e.target.value }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-[12.5px] font-mono"
+                  />
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {PRESET_MODELS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setDraft((d) => ({ ...d, model: m }))}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-all active:scale-95 ${
+                          draft.model === m
+                            ? 'bg-tg-accent/25 border-tg-accent text-white'
+                            : 'bg-tg-bg border-white/10 text-tg-muted hover:text-white'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs text-tg-muted">API Key (опционально)</label>
+                  <div className="relative">
+                    <input
+                      type={showKey ? 'text' : 'password'}
+                      value={draft.apiKey}
+                      onChange={(e) => setDraft((d) => ({ ...d, apiKey: e.target.value }))}
+                      placeholder="Оставьте пустым для Ollama"
+                      className="w-full pl-3 pr-10 py-2.5 rounded-xl bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-[13px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowKey((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tg-muted hover:text-white p-1"
+                    >
+                      {showKey ? <Icon.EyeOff /> : <Icon.Eye />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Переключатель SSE */}
+                <div className="flex items-center justify-between pt-1">
+                  <div>
+                    <div className="text-sm">Стриминг ответов (SSE)</div>
+                    <div className="text-[11.5px] text-tg-muted">Печать ответа в реальном времени</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={draft.stream}
+                    onClick={() => setDraft((d) => ({ ...d, stream: !d.stream }))}
+                    className={`w-12 h-7 rounded-full p-0.5 transition-colors duration-200 ${draft.stream ? 'bg-tg-accent' : 'bg-white/15'}`}
+                  >
+                    <div className={`w-6 h-6 rounded-full bg-white shadow transition-transform duration-200 ${draft.stream ? 'translate-x-5' : 'translate-x-0'}`} />
+                  </button>
+                </div>
+
+                {/* Проверка соединения */}
+                <div className="pt-1 space-y-2">
+                  <RippleButton
+                    type="button"
+                    onClick={handleTestConnection}
+                    disabled={testState.loading}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-tg-bg border border-tg-accent/50 text-tg-accentLight hover:bg-tg-accent/15 text-sm font-medium disabled:opacity-60"
+                  >
+                    {testState.loading ? <Icon.Spinner /> : <Icon.Refresh />}
+                    <span>{testState.loading ? 'Проверяем...' : 'Проверить соединение'}</span>
+                  </RippleButton>
+
+                  {testState.status && (
+                    <div className={`flex items-start gap-2 p-2.5 rounded-xl text-xs leading-relaxed animate-fade-in ${
+                      testState.status === 'ok'
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-red-500/15 text-red-300 border border-red-500/30'
+                    }`}>
+                      <span className="shrink-0 mt-0.5">
+                        {testState.status === 'ok' ? <Icon.Check className="w-4 h-4 text-emerald-400" /> : <Icon.Close className="w-4 h-4 text-red-400" />}
+                      </span>
+                      <span className="break-words">{testState.message}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Параметры генерации */}
+              <div className="p-4 rounded-2xl bg-tg-panel space-y-4 border border-white/5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-tg-accentLight">
+                  Параметры генерации
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-tg-muted">Temperature</span>
+                    <span className="font-mono text-tg-accentLight">{Number(draft.temperature).toFixed(2)}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="2"
+                    step="0.05"
+                    value={draft.temperature}
+                    onChange={(e) => setDraft((d) => ({ ...d, temperature: parseFloat(e.target.value) }))}
+                    className="w-full tg-slider"
+                  />
+                  <div className="flex justify-between text-[10.5px] text-tg-subtle">
+                    <span>Точно (0.0)</span>
+                    <span>Баланс (0.8)</span>
+                    <span>Креатив (2.0)</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-tg-muted">Max Tokens</span>
+                    <span className="font-mono text-tg-accentLight">{draft.maxTokens}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="128"
+                    max="4096"
+                    step="64"
+                    value={draft.maxTokens}
+                    onChange={(e) => setDraft((d) => ({ ...d, maxTokens: parseInt(e.target.value, 10) }))}
+                    className="w-full tg-slider"
+                  />
+                  <div className="flex justify-between text-[10.5px] text-tg-subtle">
+                    <span>128</span>
+                    <span>1024</span>
+                    <span>4096</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Голос для звонков */}
+              <div className="p-4 rounded-2xl bg-tg-panel space-y-3.5 border border-white/5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-tg-accentLight">
+                    Голос (TTS и звонки)
+                  </div>
+                  <RippleButton
+                    type="button"
+                    onClick={handleTestVoice}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11.5px] bg-tg-bg border border-white/10 text-tg-accentLight hover:bg-tg-accent/15"
+                  >
+                    <Icon.Volume className="w-3.5 h-3.5" />
+                    <span>Тест</span>
+                  </RippleButton>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs text-tg-muted">Голос браузера</label>
+                  <select
+                    value={draft.voiceName}
+                    onChange={(e) => setDraft((d) => ({ ...d, voiceName: e.target.value }))}
+                    className="w-full px-3 py-2.5 rounded-xl bg-tg-bg border border-white/10 focus:border-tg-accent outline-none text-[13px]"
+                  >
+                    <option value="">Авто (лучший русский голос)</option>
+                    {sortedVoices.map((v) => (
+                      <option key={`${v.name}-${v.lang}`} value={v.name}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-tg-muted">Скорость (Rate)</span>
+                      <span className="font-mono text-tg-accentLight">{Number(draft.voiceRate).toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.05"
+                      value={draft.voiceRate}
+                      onChange={(e) => setDraft((d) => ({ ...d, voiceRate: parseFloat(e.target.value) }))}
+                      className="w-full tg-slider"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-tg-muted">Тон (Pitch)</span>
+                      <span className="font-mono text-tg-accentLight">{Number(draft.voicePitch).toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.05"
+                      value={draft.voicePitch}
+                      onChange={(e) => setDraft((d) => ({ ...d, voicePitch: parseFloat(e.target.value) }))}
+                      className="w-full tg-slider"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Резервное копирование */}
+              <div className="p-4 rounded-2xl bg-tg-panel space-y-2.5 border border-white/5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-tg-muted">
+                  Данные (localStorage)
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <RippleButton
+                    type="button"
+                    onClick={onExport}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-tg-bg border border-white/10 text-xs hover:bg-white/10"
+                  >
+                    <Icon.Download className="w-3.5 h-3.5" />
+                    <span>Экспорт JSON</span>
+                  </RippleButton>
+                  <RippleButton
+                    type="button"
+                    onClick={() => importRef.current?.click()}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-tg-bg border border-white/10 text-xs hover:bg-white/10"
+                  >
+                    <Icon.Upload className="w-3.5 h-3.5" />
+                    <span>Импорт JSON</span>
+                  </RippleButton>
+                  <input
+                    ref={importRef}
+                    type="file"
+                    accept="application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) onImport(f);
+                      e.target.value = '';
+                    }}
+                  />
+                  <RippleButton
+                    type="button"
+                    onClick={onResetAll}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs hover:bg-red-500/25 ml-auto"
+                  >
+                    <Icon.Trash className="w-3.5 h-3.5" />
+                    <span>Сброс</span>
+                  </RippleButton>
+                </div>
+              </div>
+            </div>
+
+            {/* Низ */}
+            <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-tg-panel border-t border-white/5 shrink-0 safe-bottom">
+              <RippleButton type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-sm text-tg-muted hover:bg-white/10 hover:text-white">
+                Отмена
+              </RippleButton>
+              <RippleButton type="submit" className="px-5 py-2 rounded-xl text-sm font-medium bg-tg-accent hover:bg-tg-accentLight text-white shadow-lg">
+                Сохранить настройки
+              </RippleButton>
+            </div>
+          </form>
+        </div>
+      );
+    };
+
+    // ------------------------------------------------------------------
+    // Модалка подтверждения действий
+    // ------------------------------------------------------------------
+    const ConfirmModal = ({ title, description, confirmLabel = 'Удалить', danger = true, onConfirm, onCancel }) => (
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 animate-fade-in" onClick={onCancel}>
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-xs bg-tg-panel rounded-2xl border border-white/10 shadow-2xl p-5 space-y-4 animate-pop-in"
+        >
+          <div className="space-y-1.5">
+            <h3 className="text-[16px] font-semibold">{title}</h3>
+            <p className="text-[13.5px] text-tg-muted leading-relaxed">{description}</p>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <RippleButton type="button" onClick={onCancel} className="px-4 py-2 rounded-xl text-sm text-tg-muted hover:bg-white/10 hover:text-white">
+              Отмена
+            </RippleButton>
+            <RippleButton
+              type="button"
+              onClick={onConfirm}
+              className={`px-4 py-2 rounded-xl text-sm font-medium text-white ${
+                danger ? 'bg-red-600 hover:bg-red-500' : 'bg-tg-accent hover:bg-tg-accentLight'
+              }`}
+            >
+              {confirmLabel}
+            </RippleButton>
+          </div>
+        </div>
+      </div>
+    );
+
+    // ------------------------------------------------------------------
+    // Панель эмодзи
+    // ------------------------------------------------------------------
+    const EmojiPicker = ({ onPick, onClose }) => {
+      const [activeTab, setActiveTab] = useState(EMOJI_CATEGORIES[0].id);
+      const current = EMOJI_CATEGORIES.find((c) => c.id === activeTab) || EMOJI_CATEGORIES[0];
+
+      return (
+        <div className="border-t border-white/5 bg-tg-panel animate-slide-up select-none">
+          <div className="flex items-center justify-between px-2 py-1.5 border-b border-white/5">
+            <div className="flex items-center gap-1 overflow-x-auto">
+              {EMOJI_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveTab(cat.id)}
+                  title={cat.title}
+                  className={`w-9 h-8 rounded-lg flex items-center justify-center text-lg transition-all active:scale-90 ${
+                    activeTab === cat.id ? 'bg-tg-accent/25 ring-1 ring-tg-accent/50' : 'opacity-70 hover:opacity-100 hover:bg-white/5'
+                  }`}
+                >
+                  {cat.icon}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-tg-muted hover:text-white hover:bg-white/10 ml-1"
+              title="Закрыть панель эмодзи"
+            >
+              <Icon.Close className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="px-2 py-2 max-h-48 overflow-y-auto grid grid-cols-8 sm:grid-cols-10 gap-1">
+            {current.items.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => onPick(emoji)}
+                className="h-9 rounded-lg flex items-center justify-center text-[22px] hover:bg-white/10 active:scale-90 transition-all"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    };
+
+    // ------------------------------------------------------------------
+    // Экран живого голосового звонка с ИИ
+    // ------------------------------------------------------------------
+    const VoiceCallOverlay = ({ chat, settings, voices, onAppendMessage, onClose, onToast }) => {
+      const [phase, setPhase] = useState('connecting'); // connecting | listening | thinking | speaking | muted | error
+      const [elapsed, setElapsed] = useState(0);
+      const [micMuted, setMicMuted] = useState(false);
+      const [speakerOn, setSpeakerOn] = useState(true);
+      const [liveTranscript, setLiveTranscript] = useState('');
+      const [aiCaption, setAiCaption] = useState('');
+      const [userSpeaking, setUserSpeaking] = useState(false);
+      const [errorMsg, setErrorMsg] = useState('');
+
+      const activeRef = useRef(true);
+      const sessionTokenRef = useRef(0);
+      const micMutedRef = useRef(false);
+      const speakerOnRef = useRef(true);
+      const recognitionRef = useRef(null);
+      const abortRef = useRef(null);
+      const restartTimerRef = useRef(null);
+      const messagesRef = useRef(chat.messages || []);
+
+      useEffect(() => {
+        micMutedRef.current = micMuted;
+      }, [micMuted]);
+
+      useEffect(() => {
+        speakerOnRef.current = speakerOn;
+      }, [speakerOn]);
+
+      useEffect(() => {
+        messagesRef.current = chat.messages || [];
+      }, [chat.messages]);
+
+      const stopRecognition = useCallback(() => {
+        if (restartTimerRef.current) {
+          clearTimeout(restartTimerRef.current);
+          restartTimerRef.current = null;
+        }
+        if (recognitionRef.current) {
+          try {
+            recognitionRef.current.onresult = null;
+            recognitionRef.current.onerror = null;
+            recognitionRef.current.onend = null;
+            recognitionRef.current.abort();
+          } catch {}
+          recognitionRef.current = null;
+        }
+        setUserSpeaking(false);
+      }, []);
+
+      const stopSpeech = useCallback(() => {
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch {}
+        }
+      }, []);
+
+      const startListeningRef = useRef(null);
+
+      const speakReply = useCallback((text, myToken) => {
+        const cleaned = stripForSpeech(text);
+        if (!cleaned || !speakerOnRef.current || !('speechSynthesis' in window)) {
+          if (activeRef.current && sessionTokenRef.current === myToken) {
+            if (micMutedRef.current) {
+              setPhase('muted');
+            } else {
+              restartTimerRef.current = setTimeout(() => {
+                startListeningRef.current && startListeningRef.current();
+              }, 250);
+            }
+          }
+          return;
+        }
+
+        stopSpeech();
+        setPhase('speaking');
+        setAiCaption(cleaned.slice(0, 220) + (cleaned.length > 220 ? '…' : ''));
+
+        const chunks = splitIntoSentences(cleaned, 180);
+        if (!chunks.length) {
+          restartTimerRef.current = setTimeout(() => {
+            startListeningRef.current && startListeningRef.current();
+          }, 250);
+          return;
+        }
+
+        const voice = pickVoice(voices, settings.voiceName);
+        let idx = 0;
+
+        const speakNext = () => {
+          if (!activeRef.current || sessionTokenRef.current !== myToken || !speakerOnRef.current) return;
+          if (idx >= chunks.length) {
+            if (micMutedRef.current) {
+              setPhase('muted');
+            } else {
+              restartTimerRef.current = setTimeout(() => {
+                if (activeRef.current && sessionTokenRef.current === myToken && !micMutedRef.current) {
+                  startListeningRef.current && startListeningRef.current();
+                }
+              }, 300);
+            }
+            return;
+          }
+
+          const utter = new SpeechSynthesisUtterance(chunks[idx++]);
+          utter.lang = voice?.lang || 'ru-RU';
+          if (voice) utter.voice = voice;
+          utter.rate = Number(settings.voiceRate || 1.0);
+          utter.pitch = Number(settings.voicePitch || 1.0);
+
+          utter.onend = () => {
+            if (!activeRef.current || sessionTokenRef.current !== myToken) return;
+            speakNext();
+          };
+          utter.onerror = () => {
+            if (!activeRef.current || sessionTokenRef.current !== myToken) return;
+            speakNext();
+          };
+
+          try {
+            window.speechSynthesis.speak(utter);
+          } catch {
+            speakNext();
+          }
+        };
+
+        speakNext();
+      }, [voices, settings.voiceName, settings.voiceRate, settings.voicePitch, stopSpeech]);
+
+      const sendUtterance = useCallback(async (spokenText) => {
+        const clean = spokenText.trim();
+        if (!clean || !activeRef.current) return;
+
+        stopRecognition();
+        const myToken = ++sessionTokenRef.current;
+        setPhase('thinking');
+        setLiveTranscript(clean);
+        setAiCaption('');
+        setErrorMsg('');
+
+        const userMsg = {
+          id: uid(),
+          role: 'user',
+          content: clean,
+          timestamp: Date.now(),
+          status: 'read',
+        };
+        onAppendMessage(chat.id, userMsg);
+
+        const history = [...messagesRef.current, userMsg]
+          .filter((m) => m.content && m.content.trim())
+          .map((m) => ({ role: m.role, content: m.content }));
+
+        const apiMessages = [];
+        const basePrompt = chat.systemPrompt?.trim() || '';
+        const voiceHint = 'Сейчас идёт живой голосовой звонок. Отвечай естественно, разговорно, кратко (1–4 предложения), без Markdown-разметки, звёздочек и списков.';
+        apiMessages.push({
+          role: 'system',
+          content: basePrompt ? `${basePrompt}\n\n${voiceHint}` : voiceHint,
+        });
+        apiMessages.push(...history);
+
+        const controller = new AbortController();
+        abortRef.current = controller;
+
+        const assistantId = uid();
+        let accumulated = '';
+
+        try {
+          const reply = await requestChatCompletion({
+            settings,
+            model: chat.model || settings.model,
+            messages: apiMessages,
+            signal: controller.signal,
+            onDelta: (_, full) => {
+              accumulated = full;
+              if (activeRef.current && sessionTokenRef.current === myToken) {
+                const { answer } = stripThinkTags(full);
+                if (answer) setAiCaption(answer.slice(0, 220) + (answer.length > 220 ? '…' : ''));
+              }
+            },
+          });
+
+          if (!activeRef.current || sessionTokenRef.current !== myToken) return;
+          const finalContent = (reply || accumulated || '').trim();
+          if (finalContent) {
+            onAppendMessage(chat.id, {
+              id: assistantId,
+              role: 'assistant',
+              content: finalContent,
+              timestamp: Date.now(),
+              status: 'read',
+            });
+            speakReply(finalContent, myToken);
+          } else {
+            startListeningRef.current && startListeningRef.current();
+          }
+        } catch (err) {
+          if (err.name === 'AbortError' || !activeRef.current || sessionTokenRef.current !== myToken) return;
+          setErrorMsg(err.message || 'Ошибка ответа ИИ');
+          setPhase('error');
+          restartTimerRef.current = setTimeout(() => {
+            if (activeRef.current && sessionTokenRef.current === myToken && !micMutedRef.current) {
+              setErrorMsg('');
+              startListeningRef.current && startListeningRef.current();
+            }
+          }, 2600);
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null;
+        }
+      }, [chat.id, chat.model, chat.systemPrompt, settings, onAppendMessage, speakReply, stopRecognition]);
+
+      const startListening = useCallback(() => {
+        if (!activeRef.current || micMutedRef.current) {
+          setPhase('muted');
+          return;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          setErrorMsg('Браузер не поддерживает SpeechRecognition. Используйте Chrome / Edge / Safari.');
+          setPhase('error');
+          return;
+        }
+
+        stopRecognition();
+        const myToken = ++sessionTokenRef.current;
+
+        const rec = new SR();
+        rec.lang = 'ru-RU';
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+        recognitionRef.current = rec;
+
+        let finalTranscript = '';
+        let sentAlready = false;
+
+        setPhase('listening');
+        setLiveTranscript('');
+
+        rec.onspeechstart = () => {
+          if (sessionTokenRef.current === myToken) setUserSpeaking(true);
+        };
+        rec.onspeechend = () => {
+          if (sessionTokenRef.current === myToken) setUserSpeaking(false);
+        };
+
+        rec.onresult = (event) => {
+          if (!activeRef.current || sessionTokenRef.current !== myToken) return;
+          let interim = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const res = event.results[i];
+            if (res.isFinal) {
+              finalTranscript += res[0].transcript;
+            } else {
+              interim += res[0].transcript;
+            }
+          }
+          const combined = (finalTranscript + ' ' + interim).trim();
+          setLiveTranscript(combined);
+          if (combined) setUserSpeaking(true);
+        };
+
+        rec.onerror = (event) => {
+          if (!activeRef.current || sessionTokenRef.current !== myToken) return;
+          setUserSpeaking(false);
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            setErrorMsg('Нет доступа к микрофону. Разрешите доступ в настройках браузера.');
+            setMicMuted(true);
+            setPhase('error');
+            return;
+          }
+          if (event.error === 'no-speech' || event.error === 'aborted') {
+            return;
+          }
+          setErrorMsg(`Ошибка микрофона: ${event.error}`);
+        };
+
+        rec.onend = () => {
+          if (!activeRef.current || sessionTokenRef.current !== myToken) return;
+          setUserSpeaking(false);
+          const textToSend = finalTranscript.trim();
+          if (textToSend && !sentAlready) {
+            sentAlready = true;
+            sendUtterance(textToSend);
+          } else if (!micMutedRef.current) {
+            restartTimerRef.current = setTimeout(() => {
+              if (activeRef.current && sessionTokenRef.current === myToken && !micMutedRef.current) {
+                startListening();
+              }
+            }, 300);
+          }
+        };
+
+        try {
+          rec.start();
+        } catch {
+          restartTimerRef.current = setTimeout(() => {
+            if (activeRef.current && sessionTokenRef.current === myToken && !micMutedRef.current) {
+              startListening();
+            }
+          }, 500);
+        }
+      }, [sendUtterance, stopRecognition]);
+
+      useEffect(() => {
+        startListeningRef.current = startListening;
+      }, [startListening]);
+
+      // Инициализация звонка и таймера
+      useEffect(() => {
+        activeRef.current = true;
+        const connectTimer = setTimeout(() => {
+          if (activeRef.current) startListening();
+        }, 700);
+
+        const interval = setInterval(() => {
+          setElapsed((s) => s + 1);
+        }, 1000);
+
+        return () => {
+          activeRef.current = false;
+          sessionTokenRef.current += 1;
+          clearTimeout(connectTimer);
+          clearInterval(interval);
+          if (abortRef.current) {
+            try { abortRef.current.abort(); } catch {}
+          }
+          stopRecognition();
+          stopSpeech();
+        };
+      }, [startListening, stopRecognition, stopSpeech]);
+
+      const handleToggleMic = () => {
+        if (micMuted) {
+          setMicMuted(false);
+          micMutedRef.current = false;
+          setErrorMsg('');
+          if (phase === 'muted' || phase === 'error') {
+            startListening();
+          }
+        } else {
+          setMicMuted(true);
+          micMutedRef.current = true;
+          stopRecognition();
+          if (phase === 'listening') setPhase('muted');
+        }
+      };
+
+      const handleToggleSpeaker = () => {
+        const next = !speakerOn;
+        setSpeakerOn(next);
+        speakerOnRef.current = next;
+        if (!next && phase === 'speaking') {
+          sessionTokenRef.current += 1;
+          stopSpeech();
+          if (!micMutedRef.current) startListening();
+          else setPhase('muted');
+        }
+      };
+
+      const handleInterruptAndListen = () => {
+        if (phase === 'speaking' || phase === 'thinking') {
+          sessionTokenRef.current += 1;
+          if (abortRef.current) {
+            try { abortRef.current.abort(); } catch {}
+          }
+          stopSpeech();
+          if (!micMutedRef.current) startListening();
+          else setPhase('muted');
+        }
+      };
+
+      const handleHangup = () => {
+        activeRef.current = false;
+        sessionTokenRef.current += 1;
+        if (abortRef.current) {
+          try { abortRef.current.abort(); } catch {}
+        }
+        stopRecognition();
+        stopSpeech();
+        onClose();
+      };
+
+      const statusLabel = {
+        connecting: 'Соединение...',
+        listening: userSpeaking ? 'Слушаю вас...' : 'Слушаю...',
+        thinking: 'Думаю...',
+        speaking: 'Говорит...',
+        muted: 'Микрофон выключен',
+        error: 'Внимание',
+      }[phase] || 'На связи';
+
+      const ringColor =
+        phase === 'speaking'
+          ? 'rgba(106, 178, 242, 0.5)'
+          : phase === 'listening' && userSpeaking
+          ? 'rgba(74, 222, 128, 0.55)'
+          : phase === 'thinking'
+          ? 'rgba(192, 132, 252, 0.45)'
+          : 'rgba(82, 136, 193, 0.35)';
+
+      const isFastPulse = phase === 'speaking' || (phase === 'listening' && userSpeaking);
+      const hasImg = chat.avatarType === 'image' && chat.avatarImage;
+
+      return (
+        <div className="fixed inset-0 z-[60] flex flex-col items-center justify-between overflow-hidden animate-fade-in safe-top safe-bottom">
+          {/* Размытый фон в цвет аватара */}
+          <div className="absolute inset-0 bg-[#0b131e]" />
+          {hasImg ? (
+            <img
+              src={chat.avatarImage}
+              alt=""
+              className="absolute inset-0 w-full h-full object-cover scale-125 blur-[55px] opacity-60 saturate-150"
+            />
+          ) : (
+            <div
+              className="absolute inset-0 opacity-70"
+              style={{
+                background: `radial-gradient(circle at 50% 35%, ${chat.avatarColor || '#5288c1'} 0%, #101b29 58%, #070d14 100%)`,
+              }}
+            />
+          )}
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+
+          {/* Верх: имя + статус + таймер */}
+          <div className="relative z-10 w-full flex flex-col items-center pt-10 px-6 text-center">
+            <div className="text-xs uppercase tracking-[0.18em] text-white/60 mb-2">
+              Голосовой звонок • ИИ
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-semibold text-white drop-shadow-sm">
+              {chat.name}
+            </h2>
+            <div className="mt-2 flex items-center gap-2 text-sm text-white/85">
+              {phase === 'thinking' && <TypingDots size="w-1.5 h-1.5" color="bg-purple-300" />}
+              <span>{statusLabel}</span>
+            </div>
+            <div className="mt-1 font-mono text-sm text-white/65 tracking-wider">
+              {formatDuration(elapsed)}
+            </div>
+          </div>
+
+          {/* Центр: аватар и пульсирующие кольца */}
+          <div className="relative z-10 flex flex-col items-center justify-center my-4 px-6 w-full max-w-md">
+            <button
+              type="button"
+              onClick={handleInterruptAndListen}
+              className="relative flex items-center justify-center focus:outline-none group"
+              title={phase === 'speaking' ? 'Нажмите, чтобы перебить и говорить' : ''}
+            >
+              {(phase === 'listening' || phase === 'speaking' || phase === 'thinking') && (
+                <>
+                  <span
+                    className={`absolute w-36 h-36 rounded-full pointer-events-none ${isFastPulse ? 'call-ring-fast-1' : 'call-ring-1'}`}
+                    style={{ border: `2px solid ${ringColor}`, backgroundColor: ringColor.replace(/[\d.]+\)$/, '0.09)') }}
+                  />
+                  <span
+                    className={`absolute w-36 h-36 rounded-full pointer-events-none ${isFastPulse ? 'call-ring-fast-2' : 'call-ring-2'}`}
+                    style={{ border: `2px solid ${ringColor}` }}
+                  />
+                  <span
+                    className={`absolute w-36 h-36 rounded-full pointer-events-none ${isFastPulse ? 'call-ring-fast-3' : 'call-ring-3'}`}
+                    style={{ border: `1.5px solid ${ringColor}` }}
+                  />
+                </>
+              )}
+              <ChatAvatar
+                chat={chat}
+                size="xl"
+                className="w-36 h-36 text-6xl ring-4 ring-white/20 shadow-2xl relative z-10 transition-transform duration-300 group-active:scale-95"
+              />
+            </button>
+
+            {/* Живые субтитры */}
+            <div className="mt-10 min-h-[76px] w-full flex flex-col items-center justify-center gap-2 text-center">
+              {errorMsg ? (
+                <div className="px-4 py-2.5 rounded-2xl bg-red-500/20 border border-red-400/30 text-red-100 text-xs leading-relaxed">
+                  {errorMsg}
+                </div>
+              ) : (
+                <>
+                  {liveTranscript && (
+                    <div className="px-4 py-2 rounded-2xl bg-white/10 backdrop-blur-md text-sm text-white/95 max-w-full animate-fade-in">
+                      «{liveTranscript}»
+                    </div>
+                  )}
+                  {aiCaption && (phase === 'speaking' || phase === 'thinking') && (
+                    <div className="px-4 py-2 rounded-2xl bg-black/30 backdrop-blur-md text-[13px] text-white/80 leading-relaxed max-w-full line-clamp-3 animate-fade-in">
+                      {aiCaption}
+                    </div>
+                  )}
+                  {(phase === 'speaking' || phase === 'thinking') && (
+                    <div className="text-[11px] text-white/45 mt-1">
+                      Нажмите на аватар, чтобы перебить
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Низ: кнопки управления */}
+          <div className="relative z-10 w-full max-w-sm px-6 pb-10 flex items-center justify-around">
+            {/* Микрофон */}
+            <div className="flex flex-col items-center gap-2">
+              <RippleButton
+                type="button"
+                onClick={handleToggleMic}
+                className={`w-16 h-16 rounded-full flex items-center justify-center shadow-xl ${
+                  micMuted ? 'bg-white text-[#0e1621]' : 'bg-white/15 backdrop-blur-md text-white hover:bg-white/25'
+                }`}
+              >
+                {micMuted ? <Icon.MicOff className="w-6 h-6" /> : <Icon.Mic className="w-6 h-6" />}
+              </RippleButton>
+              <span className="text-[11.5px] text-white/75">{micMuted ? 'Выкл.' : 'Микрофон'}</span>
+            </div>
+
+            {/* Динамик / автоозвучка */}
+            <div className="flex flex-col items-center gap-2">
+              <RippleButton
+                type="button"
+                onClick={handleToggleSpeaker}
+                className={`w-16 h-16 rounded-full flex items-center justify-center shadow-xl ${
+                  !speakerOn ? 'bg-white text-[#0e1621]' : 'bg-white/15 backdrop-blur-md text-white hover:bg-white/25'
+                }`}
+              >
+                {speakerOn ? <Icon.Volume className="w-6 h-6" /> : <Icon.VolumeOff className="w-6 h-6" />}
+              </RippleButton>
+              <span className="text-[11.5px] text-white/75">{speakerOn ? 'Динамик' : 'Без звука'}</span>
+            </div>
+
+            {/* Завершить */}
+            <div className="flex flex-col items-center gap-2">
+              <RippleButton
+                type="button"
+                onClick={handleHangup}
+                className="w-16 h-16 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-xl"
+              >
+                <Icon.PhoneOff className="w-6 h-6" />
+              </RippleButton>
+              <span className="text-[11.5px] text-white/75">Завершить</span>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // ------------------------------------------------------------------
+    // Главный компонент приложения
+    // ------------------------------------------------------------------
+    function App() {
+      const [settings, setSettings] = useState(() => ({
+        ...DEFAULT_SETTINGS,
+        ...loadJSON(STORAGE_KEYS.SETTINGS, {}),
+      }));
+
+      const [chats, setChats] = useState(() => {
+        const stored = loadJSON(STORAGE_KEYS.CHATS, null);
+        if (Array.isArray(stored) && stored.length > 0) return stored;
+        return createDefaultChats();
+      });
+
+      const [activeChatId, setActiveChatId] = useState(() => {
+        const storedId = loadJSON(STORAGE_KEYS.ACTIVE, null);
+        return storedId || null;
+      });
+
+      // На мобильных при старте показываем список чатов; на десктопе открываем первый чат
+      const [mobileView, setMobileView] = useState('list'); // 'list' | 'chat'
+      const [searchQuery, setSearchQuery] = useState('');
+      const [inputText, setInputText] = useState('');
+      const [emojiOpen, setEmojiOpen] = useState(false);
+
+      const [chatModalState, setChatModalState] = useState({ open: false, chat: null });
+      const [settingsOpen, setSettingsOpen] = useState(false);
+      const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+      const [confirmState, setConfirmState] = useState(null);
+      const [callChatId, setCallChatId] = useState(null);
+
+      // Контекстное меню сообщения
+      const [msgMenu, setMsgMenu] = useState(null); // { message, x, y }
+      const [speakingMsgId, setSpeakingMsgId] = useState(null);
+
+      // Генерация и стриминг
+      const [generatingChatId, setGeneratingChatId] = useState(null);
+      const [generatingMsgId, setGeneratingMsgId] = useState(null);
+      const abortControllerRef = useRef(null);
+
+      // Голосовой ввод (диктофон в поле ввода)
+      const [isDictating, setIsDictating] = useState(false);
+      const dictationRef = useRef(null);
+
+      // Список доступных голосов SpeechSynthesis
+      const [voices, setVoices] = useState([]);
+
+      // Тост-уведомления
+      const [toast, setToast] = useState(null);
+      const toastTimerRef = useRef(null);
+
+      // Скролл сообщений
+      const messagesContainerRef = useRef(null);
+      const messagesEndRef = useRef(null);
+      const isAtBottomRef = useRef(true);
+      const [showScrollDown, setShowScrollDown] = useState(false);
+
+      // Ссылки на textarea и долгое нажатие / свайп
+      const textareaRef = useRef(null);
+      const longPressTimerRef = useRef(null);
+      const swipeStartRef = useRef(null);
+      const headerMenuRef = useRef(null);
+
+      const showToast = useCallback((message, type = 'info') => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToast({ message, type, id: uid() });
+        toastTimerRef.current = setTimeout(() => setToast(null), 2600);
+      }, []);
+
+      // Загрузка голосов
+      useEffect(() => {
+        if (!('speechSynthesis' in window)) return;
+        const loadVoices = () => setVoices(window.speechSynthesis.getVoices() || []);
+        loadVoices();
+        window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+        return () => {
+          window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+        };
+      }, []);
+
+      // Сохранение в localStorage
+      useEffect(() => {
+        saveJSON(STORAGE_KEYS.SETTINGS, settings);
+      }, [settings]);
+
+      useEffect(() => {
+        const ok = saveJSON(STORAGE_KEYS.CHATS, chats);
+        if (!ok) {
+          showToast('Недостаточно места в localStorage. Удалите старые чаты или уменьшите фото.', 'error');
+        }
+      }, [chats, showToast]);
+
+      useEffect(() => {
+        saveJSON(STORAGE_KEYS.ACTIVE, activeChatId);
+      }, [activeChatId]);
+
+      // Проверка актуального activeChatId
+      useEffect(() => {
+        if (!activeChatId && chats.length > 0 && window.innerWidth >= 768) {
+          setActiveChatId(chats[0].id);
+        } else if (activeChatId && !chats.some((c) => c.id === activeChatId)) {
+          setActiveChatId(chats[0]?.id || null);
+        }
+      }, [activeChatId, chats]);
+
+      // Закрытие меню в шапке при клике вне
+      useEffect(() => {
+        if (!headerMenuOpen) return;
+        const onDocClick = (e) => {
+          if (headerMenuRef.current && !headerMenuRef.current.contains(e.target)) {
+            setHeaderMenuOpen(false);
+          }
+        };
+        document.addEventListener('pointerdown', onDocClick);
+        return () => document.removeEventListener('pointerdown', onDocClick);
+      }, [headerMenuOpen]);
+
+      // Авто-высота textarea (до 5 строк)
+      useLayoutEffect(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        const maxH = 122; // ~5 строк
+        el.style.height = `${Math.min(el.scrollHeight, maxH)}px`;
+        el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
+      }, [inputText, activeChatId, mobileView]);
+
+      const activeChat = useMemo(
+        () => chats.find((c) => c.id === activeChatId) || null,
+        [chats, activeChatId]
+      );
+
+      const callChat = useMemo(
+        () => chats.find((c) => c.id === callChatId) || null,
+        [chats, callChatId]
+      );
+
+      const filteredChats = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        const sorted = [...chats].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        if (!q) return sorted;
+        return sorted.filter((c) => {
+          if ((c.name || '').toLowerCase().includes(q)) return true;
+          const last = c.messages?.[c.messages.length - 1];
+          if (last && (last.content || '').toLowerCase().includes(q)) return true;
+          return c.messages?.some((m) => (m.content || '').toLowerCase().includes(q));
+        });
+      }, [chats, searchQuery]);
+
+      const scrollToBottom = useCallback((smooth = true) => {
+        const el = messagesContainerRef.current;
+        if (!el) return;
+        if (smooth) {
+          el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        } else {
+          el.scrollTop = el.scrollHeight;
+        }
+        isAtBottomRef.current = true;
+        setShowScrollDown(false);
+      }, []);
+
+      const handleMessagesScroll = () => {
+        const el = messagesContainerRef.current;
+        if (!el) return;
+        const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+        const atBottom = dist < 110;
+        isAtBottomRef.current = atBottom;
+        setShowScrollDown(!atBottom);
+      };
+
+      // Автоскролл при переключении чата
+      useEffect(() => {
+        const t = setTimeout(() => scrollToBottom(false), 30);
+        return () => clearTimeout(t);
+      }, [activeChatId, mobileView, scrollToBottom]);
+
+      // Автоскролл при новых сообщениях / токенах
+      const activeMessagesLen = activeChat?.messages?.length || 0;
+      const lastMsgContent = activeChat?.messages?.[activeMessagesLen - 1]?.content || '';
+      useEffect(() => {
+        if (isAtBottomRef.current) {
+          scrollToBottom(generatingChatId !== activeChatId);
+        }
+      }, [activeMessagesLen, lastMsgContent, generatingChatId, activeChatId, scrollToBottom]);
+
+      // ----------------------------------------------------------------
+      // Операции с чатами и сообщениями
+      // ----------------------------------------------------------------
+      const appendMessage = useCallback((chatId, msg) => {
+        setChats((prev) =>
+          prev.map((c) => {
+            if (c.id !== chatId) return c;
+            return {
+              ...c,
+              updatedAt: Date.now(),
+              messages: [...(c.messages || []), msg],
+            };
+          })
+        );
+      }, []);
+
+      const updateMessage = useCallback((chatId, msgId, updater) => {
+        setChats((prev) =>
+          prev.map((c) => {
+            if (c.id !== chatId) return c;
+            return {
+              ...c,
+              updatedAt: Date.now(),
+              messages: (c.messages || []).map((m) =>
+                m.id === msgId ? (typeof updater === 'function' ? updater(m) : { ...m, ...updater }) : m
+              ),
+            };
+          })
+        );
+      }, []);
+
+      const stopGeneration = useCallback(() => {
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+          abortControllerRef.current = null;
+        }
+        setGeneratingChatId(null);
+        setGeneratingMsgId(null);
+      }, []);
+
+      const runAssistantGeneration = useCallback(async (chatObj, historyForApi, assistantMsgId, userMsgId) => {
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+        }
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+        setGeneratingChatId(chatObj.id);
+        setGeneratingMsgId(assistantMsgId);
+
+        const apiMessages = [];
+        if (chatObj.systemPrompt && chatObj.systemPrompt.trim()) {
+          apiMessages.push({ role: 'system', content: chatObj.systemPrompt.trim() });
+        }
+        for (const m of historyForApi) {
+          if (m.content && m.content.trim()) {
+            apiMessages.push({ role: m.role, content: m.content });
+          }
+        }
+
+        let accumulated = '';
+        try {
+          const finalText = await requestChatCompletion({
+            settings,
+            model: chatObj.model || settings.model,
+            messages: apiMessages,
+            signal: controller.signal,
+            onDelta: (_, full) => {
+              accumulated = full;
+              updateMessage(chatObj.id, assistantMsgId, { content: full, isStreaming: true });
+            },
+          });
+
+          const textToSave = (finalText || accumulated || '').trim();
+          updateMessage(chatObj.id, assistantMsgId, {
+            content: textToSave || '_(Пустой ответ от модели)_',
+            isStreaming: false,
+            error: false,
+          });
+          if (userMsgId) {
+            updateMessage(chatObj.id, userMsgId, { status: 'read' });
+          }
+        } catch (err) {
+          if (err.name === 'AbortError') {
+            updateMessage(chatObj.id, assistantMsgId, (m) => ({
+              ...m,
+              content: m.content || '_(Генерация остановлена)_',
+              isStreaming: false,
+            }));
+            if (userMsgId) updateMessage(chatObj.id, userMsgId, { status: 'read' });
+          } else {
+            const hint = /Failed to fetch|NetworkError/i.test(err.message)
+              ? '\n\nПроверьте в настройках (⚙️), что URL туннеля актуален и доступен.'
+              : '';
+            updateMessage(chatObj.id, assistantMsgId, {
+              content: (accumulated ? accumulated + '\n\n' : '') + `⚠️ **Ошибка запроса:** ${err.message}${hint}`,
+              isStreaming: false,
+              error: true,
+            });
+            showToast('Ошибка соединения с API', 'error');
+          }
+        } finally {
+          if (abortControllerRef.current === controller) {
+            abortControllerRef.current = null;
+            setGeneratingChatId(null);
+            setGeneratingMsgId(null);
+          }
+        }
+      }, [settings, updateMessage, showToast]);
+
+      const handleSendMessage = async () => {
+        if (!activeChat) return;
+        const text = inputText.trim();
+        if (!text || generatingChatId === activeChat.id) return;
+
+        // Остановить диктовку если активна
+        if (isDictating && dictationRef.current) {
+          try { dictationRef.current.stop(); } catch {}
+        }
+
+        setInputText('');
+        setEmojiOpen(false);
+
+        const userMsg = {
+          id: uid(),
+          role: 'user',
+          content: text,
+          timestamp: Date.now(),
+          status: 'sent',
+        };
+        const assistantMsg = {
+          id: uid(),
+          role: 'assistant',
+          content: '',
+          timestamp: Date.now(),
+          status: 'read',
+          isStreaming: true,
+        };
+
+        const historyForApi = [...(activeChat.messages || []), userMsg];
+
+        setChats((prev) =>
+          prev.map((c) => {
+            if (c.id !== activeChat.id) return c;
+            return {
+              ...c,
+              updatedAt: Date.now(),
+              messages: [...(c.messages || []), userMsg, assistantMsg],
+            };
+          })
+        );
+
+        isAtBottomRef.current = true;
+        setTimeout(() => scrollToBottom(true), 20);
+
+        await runAssistantGeneration(activeChat, historyForApi, assistantMsg.id, userMsg.id);
+      };
+
+      const handleRegenerateMessage = (targetMsg) => {
+        if (!activeChat || !targetMsg) return;
+        const idx = (activeChat.messages || []).findIndex((m) => m.id === targetMsg.id);
+        if (idx === -1) return;
+
+        const prefix = activeChat.messages.slice(0, idx);
+        const newAssistantMsg = {
+          id: uid(),
+          role: 'assistant',
+          content: '',
+          timestamp: Date.now(),
+          status: 'read',
+          isStreaming: true,
+        };
+
+        setChats((prev) =>
+          prev.map((c) =>
+            c.id === activeChat.id
+              ? { ...c, updatedAt: Date.now(), messages: [...prefix, newAssistantMsg] }
+              : c
+          )
+        );
+        setMsgMenu(null);
+        isAtBottomRef.current = true;
+        setTimeout(() => scrollToBottom(true), 20);
+
+        runAssistantGeneration(activeChat, prefix, newAssistantMsg.id, null);
+      };
+
+      const handleDeleteMessage = (targetMsg) => {
+        if (!activeChat || !targetMsg) return;
+        if (generatingMsgId === targetMsg.id) {
+          stopGeneration();
+        }
+        setChats((prev) =>
+          prev.map((c) =>
+            c.id === activeChat.id
+              ? { ...c, messages: (c.messages || []).filter((m) => m.id !== targetMsg.id) }
+              : c
+          )
+        );
+        setMsgMenu(null);
+        showToast('Сообщение удалено');
+      };
+
+      const handleSpeakMessage = (msg) => {
+        setMsgMenu(null);
+        if (!('speechSynthesis' in window)) {
+          showToast('Озвучка не поддерживается в этом браузере', 'error');
+          return;
+        }
+        if (speakingMsgId === msg.id) {
+          window.speechSynthesis.cancel();
+          setSpeakingMsgId(null);
+          return;
+        }
+
+        window.speechSynthesis.cancel();
+        const cleaned = stripForSpeech(msg.content || '');
+        if (!cleaned) {
+          showToast('Нет текста для озвучки', 'error');
+          return;
+        }
+
+        const chunks = splitIntoSentences(cleaned, 190);
+        const voice = pickVoice(voices, settings.voiceName);
+        setSpeakingMsgId(msg.id);
+
+        let idx = 0;
+        const playNext = () => {
+          if (idx >= chunks.length) {
+            setSpeakingMsgId(null);
+            return;
+          }
+          const u = new SpeechSynthesisUtterance(chunks[idx++]);
+          u.lang = voice?.lang || 'ru-RU';
+          if (voice) u.voice = voice;
+          u.rate = Number(settings.voiceRate || 1.0);
+          u.pitch = Number(settings.voicePitch || 1.0);
+          u.onend = playNext;
+          u.onerror = () => setSpeakingMsgId(null);
+          window.speechSynthesis.speak(u);
+        };
+        playNext();
+      };
+
+      const handleSaveChatModal = (data) => {
+        if (data.id) {
+          setChats((prev) => prev.map((c) => (c.id === data.id ? { ...c, ...data } : c)));
+          showToast('Персонаж обновлён');
+        } else {
+          const newChat = {
+            ...data,
+            id: uid(),
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            messages: [],
+          };
+          setChats((prev) => [newChat, ...prev]);
+          setActiveChatId(newChat.id);
+          setMobileView('chat');
+          showToast(`Чат «${newChat.name}» создан`);
+        }
+        setChatModalState({ open: false, chat: null });
+      };
+
+      const handleClearChat = (chatId) => {
+        if (generatingChatId === chatId) stopGeneration();
+        setChats((prev) =>
+          prev.map((c) => (c.id === chatId ? { ...c, messages: [], updatedAt: Date.now() } : c))
+        );
+        setConfirmState(null);
+        setHeaderMenuOpen(false);
+        showToast('История очищена');
+      };
+
+      const handleDeleteChat = (chatId) => {
+        if (generatingChatId === chatId) stopGeneration();
+        setChats((prev) => {
+          const next = prev.filter((c) => c.id !== chatId);
+          if (activeChatId === chatId) {
+            setActiveChatId(window.innerWidth >= 768 ? (next[0]?.id || null) : null);
+            setMobileView('list');
+          }
+          return next;
+        });
+        setConfirmState(null);
+        setHeaderMenuOpen(false);
+        showToast('Чат удалён');
+      };
+
+      const handleOpenCall = () => {
+        if (!activeChat) return;
+        // Остановить диктовку и TTS перед звонком
+        if (dictationRef.current) {
+          try { dictationRef.current.stop(); } catch {}
+        }
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            // Разблокировка speechSynthesis в iOS/Safari по жесту пользователя
+            const warmup = new SpeechSynthesisUtterance('');
+            warmup.volume = 0;
+            window.speechSynthesis.speak(warmup);
+          } catch {}
+        }
+        setCallChatId(activeChat.id);
+      };
+
+      // Голосовой ввод в текстовое поле (диктофон)
+      const handleToggleDictation = () => {
+        if (isDictating) {
+          try { dictationRef.current?.stop(); } catch {}
+          setIsDictating(false);
+          return;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          showToast('Голосовой ввод не поддерживается браузером', 'error');
+          return;
+        }
+
+        const rec = new SR();
+        rec.lang = 'ru-RU';
+        rec.interimResults = false;
+        rec.continuous = false;
+        dictationRef.current = rec;
+
+        rec.onstart = () => setIsDictating(true);
+        rec.onresult = (e) => {
+          const transcript = Array.from(e.results)
+            .map((r) => r[0]?.transcript || '')
+            .join(' ')
+            .trim();
+          if (transcript) {
+            setInputText((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+            setTimeout(() => textareaRef.current?.focus(), 40);
+          }
+        };
+        rec.onerror = (e) => {
+          setIsDictating(false);
+          if (e.error === 'not-allowed') {
+            showToast('Разрешите доступ к микрофону в браузере', 'error');
+          } else if (e.error !== 'no-speech' && e.error !== 'aborted') {
+            showToast(`Ошибка микрофона: ${e.error}`, 'error');
+          }
+        };
+        rec.onend = () => setIsDictating(false);
+
+        try {
+          rec.start();
+        } catch {
+          setIsDictating(false);
+        }
+      };
+
+      // Вставка эмодзи в позицию курсора
+      const handlePickEmoji = (emoji) => {
+        const el = textareaRef.current;
+        if (!el) {
+          setInputText((prev) => prev + emoji);
+          return;
+        }
+        const start = el.selectionStart ?? inputText.length;
+        const end = el.selectionEnd ?? inputText.length;
+        const next = inputText.slice(0, start) + emoji + inputText.slice(end);
+        setInputText(next);
+        requestAnimationFrame(() => {
+          el.focus();
+          const pos = start + emoji.length;
+          el.setSelectionRange(pos, pos);
+        });
+      };
+
+      // Экспорт / Импорт / Сброс
+      const handleExportData = () => {
+        const payload = { version: 1, exportedAt: new Date().toISOString(), settings, chats };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `telegram-ai-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Резервная копия сохранена');
+      };
+
+      const handleImportData = (file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (Array.isArray(parsed.chats)) setChats(parsed.chats);
+            if (parsed.settings && typeof parsed.settings === 'object') {
+              setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+            }
+            showToast('Данные успешно импортированы');
+            setSettingsOpen(false);
+          } catch {
+            showToast('Неверный JSON файл', 'error');
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      const handleResetAll = () => {
+        setConfirmState({
+          title: 'Сбросить все данные?',
+          description: 'Все чаты, сообщения и пользовательские настройки будут удалены и заменены начальными.',
+          confirmLabel: 'Сбросить',
+          danger: true,
+          onConfirm: () => {
+            stopGeneration();
+            const defaults = createDefaultChats();
+            setChats(defaults);
+            setSettings(DEFAULT_SETTINGS);
+            setActiveChatId(defaults[0].id);
+            setConfirmState(null);
+            setSettingsOpen(false);
+            showToast('Данные сброшены');
+          },
+        });
+      };
+
+      // Контекстное меню сообщения (клик, ПКМ, долгое нажатие)
+      const openMessageMenu = (msg, clientX, clientY) => {
+        const menuW = 224;
+        const menuH = msg.role === 'assistant' ? 210 : 162;
+        const x = Math.min(Math.max(12, clientX - menuW / 2), window.innerWidth - menuW - 12);
+        const y = Math.min(Math.max(16, clientY - 12), window.innerHeight - menuH - 16);
+        setMsgMenu({ message: msg, x, y });
+      };
+
+      const handleMsgClick = (e, msg) => {
+        if (window.getSelection()?.toString()?.length > 0) return;
+        openMessageMenu(msg, e.clientX, e.clientY);
+      };
+
+      const handleMsgTouchStart = (e, msg) => {
+        const t = e.touches[0];
+        if (!t) return;
+        if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = setTimeout(() => {
+          navigator.vibrate?.(15);
+          openMessageMenu(msg, t.clientX, t.clientY);
+        }, 460);
+      };
+
+      const cancelLongPress = () => {
+        if (longPressTimerRef.current) {
+          clearTimeout(longPressTimerRef.current);
+          longPressTimerRef.current = null;
+        }
+      };
+
+      // Свайп вправо от левого края на смартфоне для возврата к списку чатов
+      const handleChatTouchStart = (e) => {
+        const t = e.touches[0];
+        if (!t || window.innerWidth >= 768) return;
+        if (t.clientX <= 42) {
+          swipeStartRef.current = { x: t.clientX, y: t.clientY };
+        }
+      };
+
+      const handleChatTouchEnd = (e) => {
+        if (!swipeStartRef.current) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - swipeStartRef.current.x;
+        const dy = Math.abs(t.clientY - swipeStartRef.current.y);
+        swipeStartRef.current = null;
+        if (dx > 75 && dy < 60) {
+          setEmojiOpen(false);
+          setMobileView('list');
+        }
+      };
+
+      const isCurrentGenerating = Boolean(activeChat && generatingChatId === activeChat.id);
+      const effectiveModelLabel = activeChat
+        ? (activeChat.model || settings.model || PRESET_MODELS[0]).split('/').pop()
+        : '';
+
+      return (
+        <div className="app-shell flex bg-tg-bg text-tg-text select-none sm:select-auto">
+          {/* ============================================================== */}
+          {/* ЛЕВЫЙ САЙДБАР / СПИСОК ЧАТОВ                                   */}
+          {/* ============================================================== */}
+          <aside
+            className={`relative flex flex-col w-full md:w-[340px] lg:w-[380px] shrink-0 bg-tg-panel border-r border-black/40 h-full transition-transform duration-250 ${
+              mobileView === 'chat' ? 'hidden md:flex' : 'flex'
+            }`}
+          >
+            {/* Шапка списка чатов */}
+            <header className="px-3.5 pt-3 pb-2.5 space-y-2.5 border-b border-black/25 safe-top shrink-0">
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-tg-accent flex items-center justify-center shadow-md">
+                    <Icon.Send className="w-4 h-4 text-white -ml-0.5 mt-0.5" />
+                  </div>
+                  <div>
+                    <h1 className="text-[17px] font-semibold leading-tight tracking-tight">Telegram AI</h1>
+                    <div className="text-[11px] text-tg-muted leading-none mt-0.5 truncate max-w-[190px]">
+                      {(settings.model || PRESET_MODELS[0]).split('/').pop()}
+                    </div>
+                  </div>
+                </div>
+                <RippleButton
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-tg-muted hover:text-white hover:bg-white/10"
+                  title="Настройки"
+                >
+                  <Icon.Settings className="w-5 h-5" />
+                </RippleButton>
+              </div>
+
+              {/* Поиск */}
+              <div className="relative">
+                <Icon.Search className="w-4 h-4 text-tg-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Поиск по чатам..."
+                  className="w-full pl-9 pr-9 py-2 rounded-full bg-tg-bg/90 text-[14px] placeholder:text-tg-subtle outline-none border border-transparent focus:border-tg-accent/60 transition-colors"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-tg-muted hover:text-white"
+                  >
+                    <Icon.Close className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {/* Список чатов */}
+            <div className="flex-1 overflow-y-auto overscroll-contain pb-24">
+              {filteredChats.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-56 px-6 text-center text-tg-muted">
+                  <div className="text-4xl mb-2 opacity-60">💬</div>
+                  <div className="text-sm">
+                    {searchQuery ? 'Чаты не найдены' : 'Нет чатов. Нажмите «+», чтобы создать.'}
+                  </div>
+                </div>
+              ) : (
+                filteredChats.map((chat) => {
+                  const lastMsg = chat.messages?.[chat.messages.length - 1];
+                  const isActive = chat.id === activeChatId;
+                  const isTyping = generatingChatId === chat.id;
+                  const preview = isTyping
+                    ? ''
+                    : lastMsg
+                    ? `${lastMsg.role === 'user' ? 'Вы: ' : ''}${cleanPreviewText(lastMsg.content)}`
+                    : chat.systemPrompt
+                    ? chat.systemPrompt.slice(0, 60)
+                    : 'Новый чат';
+
+                  return (
+                    <div
+                      key={chat.id}
+                      onPointerDown={triggerRipple}
+                      onClick={() => {
+                        setActiveChatId(chat.id);
+                        setMobileView('chat');
+                        setEmojiOpen(false);
+                        setHeaderMenuOpen(false);
+                      }}
+                      className={`ripple-container flex items-center gap-3 px-3.5 py-2.5 cursor-pointer transition-all duration-150 border-b border-white/[0.03] ${
+                        isActive
+                          ? 'md:bg-[#2b5278]/75 hover:bg-[#2b5278]/85'
+                          : 'hover:bg-tg-panelHover active:bg-white/10'
+                      }`}
+                    >
+                      <ChatAvatar chat={chat} size="md" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-[15px] text-white truncate">{chat.name}</span>
+                          <span className={`text-[11.5px] shrink-0 ${isActive ? 'md:text-white/75 text-tg-muted' : 'text-tg-muted'}`}>
+                            {formatChatListTime(lastMsg?.timestamp || chat.updatedAt)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 mt-0.5">
+                          {isTyping ? (
+                            <span className="text-[13.5px] text-tg-accentLight flex items-center gap-1.5">
+                              <span>печатает</span>
+                              <TypingDots size="w-1 h-1" />
+                            </span>
+                          ) : (
+                            <span className={`text-[13.5px] truncate ${isActive ? 'md:text-white/80 text-tg-muted' : 'text-tg-muted'}`}>
+                              {preview || 'Нет сообщений'}
+                            </span>
+                          )}
+                          {chat.model && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-black/25 text-[9.5px] font-mono text-tg-muted uppercase">
+                              AI
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Плавающая круглая кнопка "+" (FAB) */}
+            <RippleButton
+              type="button"
+              onClick={() => setChatModalState({ open: true, chat: null })}
+              className="absolute right-5 bottom-6 w-14 h-14 rounded-full bg-tg-accent hover:bg-tg-accentLight text-white shadow-[0_6px_22px_rgba(82,136,193,0.45)] flex items-center justify-center z-20 safe-bottom"
+              title="Новый чат / персонаж"
+            >
+              <Icon.Plus className="w-7 h-7" />
+            </RippleButton>
+          </aside>
+
+          {/* ============================================================== */}
+          {/* ОКНО ЧАТА                                                      */}
+          {/* ============================================================== */}
+          <main
+            onTouchStart={handleChatTouchStart}
+            onTouchEnd={handleChatTouchEnd}
+            className={`relative flex-1 flex flex-col h-full min-w-0 tg-wallpaper ${
+              mobileView === 'list' ? 'hidden md:flex' : 'flex'
+            }`}
+          >
+            {!activeChat ? (
+              <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+                <div className="px-5 py-3 rounded-full bg-tg-panel/85 backdrop-blur-sm text-sm text-tg-muted border border-white/5 shadow-lg">
+                  Выберите чат или нажмите «+» для создания нового
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Шапка чата */}
+                <header className="relative z-30 flex items-center gap-2 px-2 sm:px-3.5 py-2 bg-tg-panel/95 backdrop-blur-md border-b border-black/30 shrink-0 safe-top">
+                  <RippleButton
+                    type="button"
+                    onClick={() => {
+                      setEmojiOpen(false);
+                      setHeaderMenuOpen(false);
+                      setMobileView('list');
+                    }}
+                    className="md:hidden w-9 h-9 rounded-full flex items-center justify-center text-tg-muted hover:text-white hover:bg-white/10 -ml-1"
+                    title="Назад"
+                  >
+                    <Icon.Back />
+                  </RippleButton>
+
+                  <div
+                    onClick={() => setChatModalState({ open: true, chat: activeChat })}
+                    className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer py-0.5 rounded-xl hover:bg-white/5 px-1 transition-colors"
+                    title="Настройки персонажа"
+                  >
+                    <ChatAvatar chat={activeChat} size="sm" className="w-10 h-10 text-xl" />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-[15.5px] leading-tight truncate text-white">
+                        {activeChat.name}
+                      </div>
+                      <div className="text-[12.5px] leading-tight mt-0.5 flex items-center gap-1.5">
+                        {isCurrentGenerating ? (
+                          <span className="text-tg-accentLight flex items-center gap-1.5">
+                            <span>печатает</span>
+                            <TypingDots size="w-1 h-1" />
+                          </span>
+                        ) : (
+                          <span className="text-tg-accentLight/90 truncate">
+                            в сети <span className="text-tg-subtle hidden sm:inline">• {effectiveModelLabel}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Кнопка «Позвонить» */}
+                  <RippleButton
+                    type="button"
+                    onClick={handleOpenCall}
+                    className="w-10 h-10 rounded-full flex items-center justify-center text-tg-muted hover:text-emerald-400 hover:bg-emerald-500/10"
+                    title="Голосовой звонок с ИИ"
+                  >
+                    <Icon.Phone className="w-5 h-5" />
+                  </RippleButton>
+
+                  {/* Меню «три точки» */}
+                  <div className="relative" ref={headerMenuRef}>
+                    <RippleButton
+                      type="button"
+                      onClick={() => setHeaderMenuOpen((v) => !v)}
+                      className="w-10 h-10 rounded-full flex items-center justify-center text-tg-muted hover:text-white hover:bg-white/10"
+                      title="Меню чата"
+                    >
+                      <Icon.More className="w-5 h-5" />
+                    </RippleButton>
+
+                    {headerMenuOpen && (
+                      <div className="absolute right-0 mt-1.5 w-56 rounded-2xl bg-tg-panel border border-white/10 shadow-2xl py-1.5 z-50 animate-pop-in origin-top-right">
+                        <RippleButton
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            setChatModalState({ open: true, chat: activeChat });
+                          }}
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-white/10"
+                        >
+                          <Icon.Edit className="w-4 h-4 text-tg-accentLight" />
+                          <span>Настройки персонажа</span>
+                        </RippleButton>
+                        <RippleButton
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            setConfirmState({
+                              title: 'Очистить историю?',
+                              description: `Все сообщения в чате «${activeChat.name}» будут удалены.`,
+                              confirmLabel: 'Очистить',
+                              danger: true,
+                              onConfirm: () => handleClearChat(activeChat.id),
+                            });
+                          }}
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-white/10"
+                        >
+                          <Icon.Broom className="w-4 h-4 text-amber-400" />
+                          <span>Очистить чат</span>
+                        </RippleButton>
+                        <div className="my-1 border-t border-white/5" />
+                        <RippleButton
+                          type="button"
+                          onClick={() => {
+                            setHeaderMenuOpen(false);
+                            setConfirmState({
+                              title: 'Удалить чат?',
+                              description: `Чат «${activeChat.name}» и вся история сообщений будут удалены навсегда.`,
+                              confirmLabel: 'Удалить',
+                              danger: true,
+                              onConfirm: () => handleDeleteChat(activeChat.id),
+                            });
+                          }}
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left text-red-400 hover:bg-red-500/10"
+                        >
+                          <Icon.Trash className="w-4 h-4" />
+                          <span>Удалить чат</span>
+                        </RippleButton>
+                      </div>
+                    )}
+                  </div>
+                </header>
+
+                {/* Область сообщений */}
+                <div
+                  ref={messagesContainerRef}
+                  onScroll={handleMessagesScroll}
+                  onClick={() => emojiOpen && setEmojiOpen(false)}
+                  className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-5 py-4"
+                >
+                  <div className="max-w-3xl mx-auto flex flex-col">
+                    {(!activeChat.messages || activeChat.messages.length === 0) ? (
+                      <div className="my-16 flex flex-col items-center text-center animate-fade-in">
+                        <ChatAvatar chat={activeChat} size="lg" className="mb-3 shadow-xl ring-2 ring-white/10" />
+                        <div className="px-4 py-2 rounded-2xl bg-tg-panel/85 backdrop-blur-sm border border-white/5 max-w-xs">
+                          <div className="font-semibold text-white">{activeChat.name}</div>
+                          <div className="text-xs text-tg-muted mt-1 leading-relaxed">
+                            {activeChat.systemPrompt
+                              ? activeChat.systemPrompt.slice(0, 140) + (activeChat.systemPrompt.length > 140 ? '…' : '')
+                              : 'Напишите первое сообщение или нажмите на трубку для звонка!'}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      activeChat.messages.map((msg, idx) => {
+                        const isUser = msg.role === 'user';
+                        const prevMsg = activeChat.messages[idx - 1];
+                        const nextMsg = activeChat.messages[idx + 1];
+                        const isFirstInGroup = !prevMsg || prevMsg.role !== msg.role;
+                        const isLastInGroup = !nextMsg || nextMsg.role !== msg.role;
+                        const isEmptyStreaming = msg.isStreaming && (!msg.content || msg.content.length === 0);
+                        const isSpeakingThis = speakingMsgId === msg.id;
+
+                        const cornerCls = isUser
+                          ? `rounded-2xl ${!isFirstInGroup ? 'rounded-tr-md' : ''} ${isLastInGroup ? 'rounded-br-[3px]' : 'rounded-br-md'}`
+                          : `rounded-2xl ${!isFirstInGroup ? 'rounded-tl-md' : ''} ${isLastInGroup ? 'rounded-bl-[3px]' : 'rounded-bl-md'}`;
+
+                        return (
+                          <div
+                            key={msg.id}
+                            className={`flex ${isUser ? 'justify-end' : 'justify-start'} ${
+                              isFirstInGroup ? 'mt-2.5 first:mt-0' : 'mt-1'
+                            } animate-msg-in`}
+                          >
+                            <div
+                              onClick={(e) => handleMsgClick(e, msg)}
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                openMessageMenu(msg, e.clientX, e.clientY);
+                              }}
+                              onTouchStart={(e) => handleMsgTouchStart(e, msg)}
+                              onTouchMove={cancelLongPress}
+                              onTouchEnd={cancelLongPress}
+                              onTouchCancel={cancelLongPress}
+                              className={`msg-bubble relative max-w-[87%] sm:max-w-[76%] px-3.5 py-2 shadow-sm cursor-pointer transition-colors select-text ${cornerCls} ${
+                                isUser
+                                  ? 'bg-tg-out text-white'
+                                  : msg.error
+                                  ? 'bg-[#2c1e26] text-red-100 border border-red-500/25'
+                                  : 'bg-tg-in text-[#f1f5f9]'
+                              } ${isSpeakingThis ? 'ring-1 ring-tg-accentLight/70' : ''}`}
+                            >
+                              {/* Содержимое */}
+                              {isEmptyStreaming ? (
+                                <div className="py-1.5 px-1 flex items-center gap-2">
+                                  <TypingDots size="w-2 h-2" color="bg-tg-accentLight" />
+                                </div>
+                              ) : isUser ? (
+                                <div className="text-[14.5px] leading-[1.42] whitespace-pre-wrap pr-1">
+                                  {msg.content}
+                                </div>
+                              ) : (
+                                <MarkdownText content={msg.content} onCopyToast={(t) => showToast(t)} />
+                              )}
+
+                              {/* Время и галочки */}
+                              <div className={`mt-1 flex items-center justify-end gap-1 text-[11px] leading-none select-none ${
+                                isUser ? 'text-[#8db9e6]' : 'text-tg-muted'
+                              }`}>
+                                {isSpeakingThis && (
+                                  <Icon.Volume className="w-3 h-3 text-tg-accentLight animate-pulse mr-0.5" />
+                                )}
+                                {msg.isStreaming && !isEmptyStreaming && (
+                                  <span className="mr-1">
+                                    <TypingDots size="w-1 h-1" color="bg-tg-accentLight" />
+                                  </span>
+                                )}
+                                <span>{formatTime(msg.timestamp)}</span>
+                                {isUser && (
+                                  msg.status === 'read' ? (
+                                    <Icon.DoubleCheck className="w-3.5 h-3.5 text-tg-accentLight" />
+                                  ) : (
+                                    <Icon.Check className="w-3.5 h-3.5 text-[#8db9e6]" />
+                                  )
+                                )}
+                              </div>
+
+                              {/* Хвостик пузырька */}
+                              {isLastInGroup && <BubbleTail isUser={isUser} />}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                    <div ref={messagesEndRef} className="h-1" />
+                  </div>
+                </div>
+
+                {/* Кнопка прокрутки вниз */}
+                {showScrollDown && (
+                  <RippleButton
+                    type="button"
+                    onClick={() => scrollToBottom(true)}
+                    className="absolute right-4 bottom-24 z-20 w-10 h-10 rounded-full bg-tg-panel/95 border border-white/10 text-tg-muted hover:text-white shadow-xl flex items-center justify-center animate-pop-in"
+                    title="К последнему сообщению"
+                  >
+                    <Icon.ChevronDown />
+                  </RippleButton>
+                )}
+
+                {/* Панель эмодзи */}
+                {emojiOpen && (
+                  <EmojiPicker
+                    onPick={handlePickEmoji}
+                    onClose={() => setEmojiOpen(false)}
+                  />
+                )}
+
+                {/* Нижняя панель ввода */}
+                <div className="bg-tg-panel border-t border-black/30 px-2 sm:px-3 py-2 shrink-0 safe-bottom z-20">
+                  <div className="max-w-3xl mx-auto flex items-end gap-1.5 sm:gap-2">
+                    {/* Кнопка эмодзи */}
+                    <RippleButton
+                      type="button"
+                      onClick={() => setEmojiOpen((v) => !v)}
+                      className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
+                        emojiOpen ? 'text-tg-accentLight bg-tg-accent/15' : 'text-tg-muted hover:text-white hover:bg-white/10'
+                      }`}
+                      title="Эмодзи"
+                    >
+                      <Icon.Smile />
+                    </RippleButton>
+
+                    {/* Поле ввода */}
+                    <div className="flex-1 bg-tg-bg rounded-2xl border border-white/5 focus-within:border-tg-accent/50 transition-colors px-3.5 py-2 flex items-end min-h-[42px]">
+                      <textarea
+                        ref={textareaRef}
+                        rows={1}
+                        value={inputText}
+                        onChange={(e) => setInputText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) {
+                            e.preventDefault();
+                            handleSendMessage();
+                          }
+                        }}
+                        placeholder={isDictating ? 'Говорите...' : 'Сообщение...'}
+                        className="w-full bg-transparent text-[15px] text-white placeholder:text-tg-subtle outline-none resize-none leading-[1.4] max-h-[122px]"
+                      />
+                    </div>
+
+                    {/* Кнопка микрофона */}
+                    {!inputText.trim() && !isCurrentGenerating && (
+                      <RippleButton
+                        type="button"
+                        onClick={handleToggleDictation}
+                        className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
+                          isDictating
+                            ? 'bg-red-600 text-white mic-recording'
+                            : 'text-tg-muted hover:text-white hover:bg-white/10'
+                        }`}
+                        title={isDictating ? 'Остановить запись' : 'Голосовой ввод'}
+                      >
+                        {isDictating ? <Icon.MicOff /> : <Icon.Mic />}
+                      </RippleButton>
+                    )}
+
+                    {/* Кнопка Отправить / Стоп */}
+                    {isCurrentGenerating ? (
+                      <RippleButton
+                        type="button"
+                        onClick={stopGeneration}
+                        className="w-10 h-10 shrink-0 rounded-full bg-red-500/90 hover:bg-red-500 text-white flex items-center justify-center shadow-md animate-pop-in"
+                        title="Остановить генерацию"
+                      >
+                        <Icon.Stop className="w-4 h-4" />
+                      </RippleButton>
+                    ) : (
+                      <RippleButton
+                        type="button"
+                        onClick={handleSendMessage}
+                        disabled={!inputText.trim()}
+                        className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center shadow-md transition-all duration-200 ${
+                          inputText.trim()
+                            ? 'bg-tg-accent hover:bg-tg-accentLight text-white scale-100'
+                            : 'bg-white/5 text-tg-subtle scale-90 opacity-60 cursor-default'
+                        }`}
+                        title="Отправить"
+                      >
+                        <Icon.Send className="w-5 h-5 ml-0.5" />
+                      </RippleButton>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </main>
+
+          {/* ============================================================== */}
+          {/* КОНТЕКСТНОЕ МЕНЮ СООБЩЕНИЯ                                     */}
+          {/* ============================================================== */}
+          {msgMenu && (
+            <div className="fixed inset-0 z-[55] bg-black/25 animate-fade-in" onClick={() => setMsgMenu(null)}>
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{ left: msgMenu.x, top: msgMenu.y }}
+                className="fixed w-56 rounded-2xl bg-tg-panel/95 backdrop-blur-md border border-white/10 shadow-2xl py-1.5 animate-pop-in"
+              >
+                <div className="px-3.5 py-1.5 border-b border-white/5 text-[11px] text-tg-muted truncate">
+                  {cleanPreviewText(msgMenu.message.content) || 'Сообщение'}
+                </div>
+
+                <RippleButton
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyToClipboard(msgMenu.message.content || '');
+                    setMsgMenu(null);
+                    if (ok) showToast('Текст скопирован');
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-white/10"
+                >
+                  <Icon.Copy className="w-4 h-4 text-tg-accentLight" />
+                  <span>Копировать</span>
+                </RippleButton>
+
+                <RippleButton
+                  type="button"
+                  onClick={() => handleSpeakMessage(msgMenu.message)}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-white/10"
+                >
+                  {speakingMsgId === msgMenu.message.id ? (
+                    <>
+                      <Icon.VolumeOff className="w-4 h-4 text-amber-400" />
+                      <span>Остановить озвучку</span>
+                    </>
+                  ) : (
+                    <>
+                      <Icon.Volume className="w-4 h-4 text-emerald-400" />
+                      <span>Озвучить (TTS)</span>
+                    </>
+                  )}
+                </RippleButton>
+
+                {msgMenu.message.role === 'assistant' && (
+                  <RippleButton
+                    type="button"
+                    onClick={() => handleRegenerateMessage(msgMenu.message)}
+                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left hover:bg-white/10"
+                  >
+                    <Icon.Refresh className="w-4 h-4 text-purple-300" />
+                    <span>Повторить генерацию</span>
+                  </RippleButton>
+                )}
+
+                <div className="my-1 border-t border-white/5" />
+
+                <RippleButton
+                  type="button"
+                  onClick={() => handleDeleteMessage(msgMenu.message)}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-left text-red-400 hover:bg-red-500/10"
+                >
+                  <Icon.Trash className="w-4 h-4" />
+                  <span>Удалить</span>
+                </RippleButton>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* МОДАЛЬНЫЕ ОКНА                                                 */}
+          {/* ============================================================== */}
+          {chatModalState.open && (
+            <ChatModal
+              initialChat={chatModalState.chat}
+              globalModel={settings.model}
+              onClose={() => setChatModalState({ open: false, chat: null })}
+              onSave={handleSaveChatModal}
+              onToast={showToast}
+            />
+          )}
+
+          {settingsOpen && (
+            <SettingsModal
+              settings={settings}
+              voices={voices}
+              onSave={(next) => {
+                setSettings(next);
+                showToast('Настройки сохранены');
+              }}
+              onClose={() => setSettingsOpen(false)}
+              onExport={handleExportData}
+              onImport={handleImportData}
+              onResetAll={handleResetAll}
+              onToast={showToast}
+            />
+          )}
+
+          {confirmState && (
+            <ConfirmModal
+              title={confirmState.title}
+              description={confirmState.description}
+              confirmLabel={confirmState.confirmLabel}
+              danger={confirmState.danger}
+              onConfirm={confirmState.onConfirm}
+              onCancel={() => setConfirmState(null)}
+            />
+          )}
+
+          {callChat && (
+            <VoiceCallOverlay
+              chat={callChat}
+              settings={settings}
+              voices={voices}
+              onAppendMessage={appendMessage}
+              onClose={() => setCallChatId(null)}
+              onToast={showToast}
+            />
+          )}
+
+          {/* Тост-уведомление */}
+          {toast && (
+            <div
+              key={toast.id}
+              className={`fixed top-5 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-full text-xs sm:text-sm font-medium shadow-2xl border backdrop-blur-md animate-pop-in pointer-events-none ${
+                toast.type === 'error'
+                  ? 'bg-red-900/90 border-red-400/40 text-red-100'
+                  : 'bg-tg-panel/95 border-white/15 text-white'
+              }`}
+            >
+              {toast.message}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
